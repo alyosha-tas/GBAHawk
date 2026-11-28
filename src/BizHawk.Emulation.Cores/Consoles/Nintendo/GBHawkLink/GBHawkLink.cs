@@ -109,38 +109,12 @@ namespace BizHawk.Emulation.Cores.Nintendo.GBLink
 			{
 				Buffer.BlockCopy(lp.Roms[i].RomData, 0x100, header, 0, 0x50);
 
-				if ((header[0x43] != 0x80) && (header[0x43] != 0xC0))
-				{
-					Is_GB_in_GBC[i] = true; // for movie files
-				}
-
-				bool patch_bios = false;
-				bool Is_GBA = false;
 				Is_GBC[i] = false;
+				Is_GB_in_GBC[i] = false; // for movie files
 
-				switch (i)
-				{
-					case 0:
-						Is_GBA = SyncSettings.A_GBACGB;
-						if (Is_GBC[i] && Is_GBA) { patch_bios = true; }
-						break;
-					case 1:
-						Is_GBA = SyncSettings.B_GBACGB;
-						if (Is_GBC[i] && Is_GBA) { patch_bios = true; }
-						break;
-					case 2: 
-						Is_GBA = SyncSettings.C_GBACGB;
-						if (Is_GBC[i] && Is_GBA) { patch_bios = true; }
-						break;
-					case 3:
-						Is_GBA = SyncSettings.D_GBACGB;
-						if (Is_GBC[i] && Is_GBA) { patch_bios = true; }
-						break;
-				}
-				
 				BIOS[i] = lp.Comm.CoreFileProvider.GetFirmwareOrThrow(new("GB", "World"), "BIOS Not Found, Cannot Load");
 
-				LibGBHawkLink.GBLink_load_bios(GBLink_Pntr, BIOS[i], Is_GBA, (uint)i);
+				LibGBHawkLink.GBLink_load_bios(GBLink_Pntr, BIOS[i], (uint)i);
 
 				var romHashSHA1 = SHA1Checksum.ComputePrefixedHex(lp.Roms[i].RomData);
 				Console.WriteLine(romHashSHA1);
@@ -251,7 +225,7 @@ namespace BizHawk.Emulation.Cores.Nintendo.GBLink
 
 				LibGBHawkLink.GBLink_create_SRAM(GBLink_Pntr, cart_RAM[i], Cart_RAM_Size[i], (uint)i);
 
-				Console.WriteLine("Core: " + i + " of: " + Num_ROMS + " created.");
+				Console.WriteLine("Core: " + (i+1) + " of: " + Num_ROMS + " created.");
 
 				if (mppr == "MBC3")
 				{

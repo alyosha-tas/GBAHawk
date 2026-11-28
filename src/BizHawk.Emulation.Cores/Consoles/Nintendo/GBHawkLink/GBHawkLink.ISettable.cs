@@ -173,26 +173,6 @@ namespace BizHawk.Emulation.Cores.Nintendo.GBLink
 
 		public class GBLinkSyncSettings
 		{
-			[DisplayName("CGB in GBA, Console A")]
-			[Description("Emulate GBA hardware running a CGB game, instead of CGB hardware.")]
-			[DefaultValue(false)]
-			public bool A_GBACGB { get; set; }
-
-			[DisplayName("CGB in GBA, Console B")]
-			[Description("Emulate GBA hardware running a CGB game, instead of CGB hardware.")]
-			[DefaultValue(false)]
-			public bool B_GBACGB { get; set; }
-
-			[DisplayName("CGB in GBA, Console C")]
-			[Description("Emulate GBA hardware running a CGB game, instead of CGB hardware.")]
-			[DefaultValue(false)]
-			public bool C_GBACGB { get; set; }
-
-			[DisplayName("CGB in GBA, Console D")]
-			[Description("Emulate GBA hardware running a CGB game, instead of CGB hardware.")]
-			[DefaultValue(false)]
-			public bool D_GBACGB { get; set; }
-
 			[DisplayName("RTC Initial Time Console A")]
 			[Description("Set the initial RTC time in terms of elapsed seconds.")]
 			[DefaultValue(0)]
@@ -296,8 +276,6 @@ namespace BizHawk.Emulation.Cores.Nintendo.GBLink
 			public ushort C_DivIT = 8;
 			[JsonIgnore]
 			public ushort D_DivIT = 8;
-
-
 
 			public GBLinkSyncSettings Clone()
 			{

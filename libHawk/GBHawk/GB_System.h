@@ -37,7 +37,7 @@ using namespace GB_Mappers;
 /* 
 * The check when read on opcode 0xE8 ADD SP is happening
 * implement OAM bug for pc in OAM (need more tests)
-* 
+* intr_2_mode0_timing_sprites does not display anything as it keeps turning the screen off, check on hardware?
 */
 
 //Message_String = "Complete: " + to_string(ser_GBP_Transfer_Count) + " " + to_string(ser_Data_0 & 0xFF) + " " + to_string(CycleCount);
@@ -87,6 +87,7 @@ namespace GBHawk
 		// General Variables
 		bool Is_Lag;
 		bool VBlank_Rise;
+		bool ser_External_tick;
 
 		uint8_t ext_num = 0; // zero here means disconnected
 
@@ -166,6 +167,8 @@ namespace GBHawk
 			In_Vblank_old = true;
 			Can_Corrupt_OAM = false;
 			Special_Corruption = false;
+			VBlank_Rise = false;
+			ser_External_tick = false;
 
 			bus_value = 0;
 
@@ -3386,8 +3389,8 @@ namespace GBHawk
 
 	#pragma region Serial port
 
-		bool ser_Can_Pulse;
 		bool ser_IRQ_Block;
+		bool ser_Enable;
 
 		uint8_t ser_Control;
 		uint8_t ser_Data;
@@ -3427,34 +3430,23 @@ namespace GBHawk
 							ser_Clk_Rate = 512;
 							ser_Clock = 512 - (uint32_t)(tim_Divider_Reg % 256) - 1;
 
-							// there seems to be some clock inverting happening on some transfers
-							// not sure of the exact nature of it, here is one method that gives correct result on one test rom but not others
-							/*
-							if (Core._syncSettings.GBACGB && Core.is_GBC)
-							{
-								if ((Core.TotalExecutedCycles % 256) > 127)
-								{
-									serial_clock = (8 - (int)(Core.cpu.TotalExecutedCycles % 8)) + 1;
-								}
-							}
-							*/
-
-							ser_Can_Pulse = true;
 							ser_Bits = 8;
 						}
 						else
 						{
 							ser_Clk_Rate = -1;
-							ser_Can_Pulse = false;
+							ser_Clock = ser_Clk_Rate;
 							ser_Bits = 8;
 						}
+
+						ser_Enable = true;
 					}
 					else
 					{
 						ser_Bits = 8;
 						ser_Clk_Rate = -1;
 						ser_Clock = ser_Clk_Rate;
-						ser_Can_Pulse = false;
+						ser_Enable = false;
 					}
 
 					ser_Control = (uint8_t)(0x7E | (value & 0x81)); // middle six bits always 1
@@ -3471,8 +3463,13 @@ namespace GBHawk
 			{
 				ser_Clock--;
 
-				if (ser_Clock == 0)
+				if ((ext_num != 0) && (ser_Clock == 1))
 				{
+					ser_External_tick = true;
+				}
+
+				if ((ser_Clock == 0) && ser_Enable)
+				{				
 					if (ser_Bits > 0)
 					{
 						ser_Data = (uint8_t)((ser_Data << 1) | ser_Coming_In);
@@ -3482,6 +3479,7 @@ namespace GBHawk
 						if (ser_Bits == 0)
 						{
 							ser_Control &= 0x7F;
+							ser_Enable = false;
 
 							if ((REG_FFFF & 0x8) == 0x8) { cpu_FlagI = true; }
 							REG_FF0F |= 0x08;
@@ -3491,7 +3489,6 @@ namespace GBHawk
 						else
 						{
 							ser_Clock = ser_Clk_Rate;
-							if (ser_Clk_Rate > 0) { ser_Can_Pulse = true; }
 						}
 					}
 				}
@@ -3507,14 +3504,14 @@ namespace GBHawk
 			ser_Clk_Rate = -1;
 			ser_Going_Out = 0;
 			ser_Coming_In = 1;
-			ser_Can_Pulse = false;
 			ser_IRQ_Block = false;
+			ser_Enable = false;
 		}
 
 		uint8_t* ser_SaveState(uint8_t* saver)
 		{
-			saver = bool_saver(ser_Can_Pulse, saver);
 			saver = bool_saver(ser_IRQ_Block, saver);
+			saver = bool_saver(ser_Enable, saver);
 
 			saver = byte_saver(ser_Control, saver);
 			saver = byte_saver(ser_Data, saver);
@@ -3530,8 +3527,8 @@ namespace GBHawk
 
 		uint8_t* ser_LoadState(uint8_t* loader)
 		{
-			loader = bool_loader(&ser_Can_Pulse, loader);
 			loader = bool_loader(&ser_IRQ_Block, loader);
+			loader = bool_loader(&ser_Enable, loader);
 
 			loader = byte_loader(&ser_Control, loader);
 			loader = byte_loader(&ser_Data, loader);
@@ -6568,6 +6565,7 @@ namespace GBHawk
 		{
 			saver = bool_saver(Is_Lag, saver);
 			saver = bool_saver(VBlank_Rise, saver);
+			saver = bool_saver(ser_External_tick, saver);
 
 			saver = byte_saver(ext_num, saver);
 
@@ -6637,6 +6635,7 @@ namespace GBHawk
 		{
 			loader = bool_loader(&Is_Lag, loader);
 			loader = bool_loader(&VBlank_Rise, loader);
+			loader = bool_loader(&ser_External_tick, loader);
 
 			loader = byte_loader(&ext_num, loader);
 

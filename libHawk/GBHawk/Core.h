@@ -53,8 +53,6 @@ namespace GBHawk
 
 		GB_Mappers::Mappers* Mapper;
 
-		uint32_t Console_ID = 5;
-
 		void Load_BIOS(uint8_t* bios)
 		{
 			std::memcpy(GB.BIOS, bios, 0x100);
