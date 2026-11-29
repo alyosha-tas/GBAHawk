@@ -87,6 +87,7 @@ namespace GBCHawk
 		bool Is_Lag;
 		bool VBlank_Rise;
 		bool GBC_Compat;
+		bool ser_External_tick;
 
 		uint8_t ext_num = 0; // zero here means disconnected
 
@@ -173,6 +174,8 @@ namespace GBCHawk
 			speed_switch = false;
 			HDMA_Transfer = false;
 			In_Vblank_old = true;
+			VBlank_Rise = false;
+			ser_External_tick = false;
 
 			bus_value = 0;
 
@@ -3549,8 +3552,8 @@ namespace GBCHawk
 
 	#pragma region Serial port
 
-		bool ser_Can_Pulse;
 		bool ser_IRQ_Block;
+		bool ser_Enable;
 
 		uint8_t ser_Control;
 		uint8_t ser_Data;
@@ -3613,13 +3616,14 @@ namespace GBCHawk
 								*/
 							}
 
-							ser_Can_Pulse = true;
 							ser_Bits = 8;
+							ser_Enable = true;
 						}
 						else
 						{
 							ser_Clk_Rate = -1;
-							ser_Can_Pulse = false;
+							ser_Clock = ser_Clk_Rate;
+							ser_Enable = true;
 							ser_Bits = 8;
 						}
 					}
@@ -3628,7 +3632,7 @@ namespace GBCHawk
 						ser_Bits = 8;
 						ser_Clk_Rate = -1;
 						ser_Clock = ser_Clk_Rate;
-						ser_Can_Pulse = false;
+						ser_Enable = false;
 					}
 
 					ser_Control = (uint8_t)(0x7C | (value & 0x83)); // extra CGBC bit
@@ -3645,7 +3649,12 @@ namespace GBCHawk
 			{
 				ser_Clock--;
 
-				if (ser_Clock == 0)
+				if ((ext_num != 0) && (ser_Clock == 1))
+				{
+					ser_External_tick = true;
+				}
+
+				if ((ser_Clock == 0) && ser_Enable)
 				{
 					if (ser_Bits > 0)
 					{
@@ -3656,6 +3665,7 @@ namespace GBCHawk
 						if (ser_Bits == 0)
 						{
 							ser_Control &= 0x7F;
+							ser_Enable = false;
 
 							if ((REG_FFFF & 0x8) == 0x8) { cpu_FlagI = true; }
 							REG_FF0F |= 0x08;
@@ -3665,7 +3675,6 @@ namespace GBCHawk
 						else
 						{
 							ser_Clock = ser_Clk_Rate;
-							if (ser_Clk_Rate > 0) { ser_Can_Pulse = true; }
 						}
 					}
 				}
@@ -3681,13 +3690,13 @@ namespace GBCHawk
 			ser_Clk_Rate = -1;
 			ser_Going_Out = 0;
 			ser_Coming_In = 1;
-			ser_Can_Pulse = false;
+			ser_Enable = false;
 			ser_IRQ_Block = false;
 		}
 
 		uint8_t* ser_SaveState(uint8_t* saver)
 		{
-			saver = bool_saver(ser_Can_Pulse, saver);
+			saver = bool_saver(ser_Enable, saver);
 			saver = bool_saver(ser_IRQ_Block, saver);
 
 			saver = byte_saver(ser_Control, saver);
@@ -3704,7 +3713,7 @@ namespace GBCHawk
 
 		uint8_t* ser_LoadState(uint8_t* loader)
 		{
-			loader = bool_loader(&ser_Can_Pulse, loader);
+			loader = bool_loader(&ser_Enable, loader);
 			loader = bool_loader(&ser_IRQ_Block, loader);
 
 			loader = byte_loader(&ser_Control, loader);
@@ -7177,6 +7186,7 @@ namespace GBCHawk
 			saver = bool_saver(Is_Lag, saver);
 			saver = bool_saver(VBlank_Rise, saver);
 			saver = bool_saver(GBC_Compat, saver);
+			saver = bool_saver(ser_External_tick, saver);
 
 			saver = byte_saver(ext_num, saver);
 
@@ -7261,6 +7271,7 @@ namespace GBCHawk
 			loader = bool_loader(&Is_Lag, loader);
 			loader = bool_loader(&VBlank_Rise, loader);
 			loader = bool_loader(&GBC_Compat, loader);
+			loader = bool_loader(&ser_External_tick, loader);
 
 			loader = byte_loader(&ext_num, loader);
 

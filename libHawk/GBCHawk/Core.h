@@ -53,8 +53,6 @@ namespace GBCHawk
 
 		GB_Mappers::Mappers* Mapper;
 
-		uint32_t Console_ID = 5;
-
 		void Load_BIOS(uint8_t* bios, bool cgb_gba_flag)
 		{
 			std::memcpy(GBC.BIOS, bios, 0x900);

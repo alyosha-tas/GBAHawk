@@ -58,8 +58,6 @@ namespace GBHawk
 
 		// 4 player adapter variables
 		bool is_pinging;
-		bool delay_phase;
-		bool delay_phase_2;
 		bool is_transmitting;
 		bool buffering_bytes;
 		bool pre_transmit;
@@ -149,8 +147,6 @@ namespace GBHawk
 			LP1 = LP2 = LP3 = LP4 = 0;
 
 			is_pinging = false;
-			delay_phase = false;
-			delay_phase_2 = false;
 			is_transmitting = false;
 			buffering_bytes = false;	
 			pre_transmit = false;
@@ -392,9 +388,9 @@ namespace GBHawk
 							GBL[i].GB.ser_Coming_In = (uint8_t)((x4_buffer[buffer_parity_send + transmitting_cnt] >> bit_count) & 1);
 						}
 
-						if (transmitting_cnt < num_bytes_transmit)
+						if ((transmitting_cnt >= 1) && (transmitting_cnt <= num_bytes_transmit))
 						{
-							x4_buffer[buffer_parity_receive + num_bytes_transmit * i + transmitting_cnt] |= (uint8_t)(GBL[i].GB.ser_Going_Out << bit_count);
+							x4_buffer[buffer_parity_receive + num_bytes_transmit * i + transmitting_cnt-1] |= (uint8_t)(GBL[i].GB.ser_Going_Out << bit_count);
 						}
 					}
 
@@ -406,9 +402,10 @@ namespace GBHawk
 
 						transmitting_cnt++;
 
-						x4_clock = 512 + transmit_speed * 6;
+						// following pan docs for now
+						x4_clock = 0xDB0 + 0x40 + (transmit_speed >> 4) * 0x1B6;
 
-						if (transmitting_cnt == num_bytes_transmit * 4)
+						if (transmitting_cnt == (num_bytes_transmit * 4))
 						{
 							transmitting_cnt = 0;
 
@@ -429,7 +426,20 @@ namespace GBHawk
 							{
 								buffer_parity_receive = 0;
 							}
+
+							// reset the new receive buffer
+							for (int i = 0; i < 4 * num_bytes_transmit; i++)
+							{
+								x4_buffer[buffer_parity_receive + i] = 0;
+							}
+
+							// following pan docs for now
+							x4_clock = 0x10800 + 0x40 + (transmit_speed & 0xF) * 0xF80;
 						}
+					}
+					else
+					{
+						x4_clock = 0x40;
 					}
 				}
 				else if (is_pinging)
@@ -439,13 +449,6 @@ namespace GBHawk
 					{
 						if ((GBL[i].GB.ser_Clk_Rate == -1) && Bit_Test(GBL[i].GB.ser_Control, 7))
 						{
-							if (i == 0)
-							{
-								Message_String = "P1: " + to_string(GBL[0].GB.ser_Bits) + " link: " + to_string(bit_count);
-
-								MessageCallback(Message_String.length());
-							}
-							
 							GBL[i].GB.ser_Clock = 1;
 							GBL[i].GB.ser_Going_Out = (uint8_t)(GBL[i].GB.ser_Data >> 7);
 							if (ping_byte == 0)
@@ -469,9 +472,7 @@ namespace GBHawk
 							
 						ping_byte++;
 
-						x4_clock = 0x1600;
-						delay_phase = true;
-						is_pinging = false;
+						x4_clock = 0x1600 + 0x40;
 
 						if (ping_byte == 4)
 						{
@@ -496,11 +497,6 @@ namespace GBHawk
 								}
 							}
 
-							Message_String = "Ping: " + to_string(status_byte[0]) + " " + to_string(received_byte[0])
-								+ " " + to_string(received_byte[1]) + " " + to_string(received_byte[2]) + " " + to_string(received_byte[3]);
-
-							MessageCallback(Message_String.length());
-
 							// if at least 3 AA's sent, change to next phase
 							uint32_t AA_count = 0;
 							for (int i = 0; i < 4; i++)
@@ -515,20 +511,15 @@ namespace GBHawk
 							if (AA_count >= 3)
 							{
 								is_pinging = false;
-								delay_phase = false;
 								pre_transmit = true;
-
-								Message_String = "pre-transmit: ";
-
-								MessageCallback(Message_String.length());
 							}
 							else
 							{
 								// otherwise delay a bit to give consoles a chance to sync up and start a new sequence
-								is_pinging = false;
-								delay_phase = true;
-								x4_clock = 0xBF00 + 0x1000 * (transmit_speed & 0xF);
+								// nothing to do
 							}
+
+							x4_clock = 0xBF00 + 0x1000 * (transmit_speed & 0xF) + 0x40;
 
 							// discard old bytes
 							for (int i = 0; i < 16; i++)
@@ -565,16 +556,14 @@ namespace GBHawk
 
 						ping_byte++;
 
-						x4_clock = 0x1600;
-						delay_phase_2 = true;
-						pre_transmit = false;
+						x4_clock = 0x1600 + 0x40;
 
 						if (ping_byte == 4)
 						{
 							ping_byte = 0;
 
+							// now go to transmit phase
 							pre_transmit = false;
-							delay_phase = false;
 							is_transmitting = true;
 							buffering_bytes = true;
 							buffer_parity_send = 0;
@@ -582,33 +571,13 @@ namespace GBHawk
 
 							transmitting_cnt = 0;
 
-							// fastest speed is 0x200, slowest is 0x800, not sure exactly how this translates to the written value
-							// lets guess for now
-							x4_clock = 512 + transmit_speed * 6;
-
-							Message_String = "start transmit: ";
-
-							MessageCallback(Message_String.length());
+							x4_clock = 0xBF00 + 0x1000 * (transmit_speed & 0xF) + 0x40;
 						}
 					}
 					else
 					{
 						x4_clock = 0x40;
 					}
-				}
-				else if (delay_phase)
-				{
-					// start a new ping
-					x4_clock = 0x40;
-					is_pinging = true;
-					delay_phase = false;
-				}
-				else if (delay_phase_2)
-				{
-					// start a new ping
-					x4_clock = 0x40;
-					pre_transmit = true;
-					delay_phase_2 = false;
 				}
 			}
 		}
@@ -741,8 +710,6 @@ namespace GBHawk
 				// 4 player set 4x
 				X4_Connected = true;
 				is_pinging = true;
-				delay_phase = false;
-				delay_phase_2 = false;
 				is_transmitting = false;
 				pre_transmit = false;
 				x4_clock = 0x40;
@@ -826,8 +793,6 @@ namespace GBHawk
 			saver = byte_saver(LP4, saver);
 
 			saver = bool_saver(is_pinging, saver);
-			saver = bool_saver(delay_phase, saver);
-			saver = bool_saver(delay_phase_2, saver);
 			saver = bool_saver(is_transmitting, saver);
 			saver = bool_saver(buffering_bytes, saver);
 			saver = bool_saver(pre_transmit, saver);
@@ -873,8 +838,6 @@ namespace GBHawk
 			loader = byte_loader(&LP4, loader);
 
 			loader = bool_loader(&is_pinging, loader);
-			loader = bool_loader(&delay_phase, loader);
-			loader = bool_loader(&delay_phase_2, loader);
 			loader = bool_loader(&is_transmitting, loader);
 			loader = bool_loader(&buffering_bytes, loader);
 			loader = bool_loader(&pre_transmit, loader);

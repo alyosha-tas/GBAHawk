@@ -32,7 +32,7 @@ namespace GBCHawk
 
 			for (int i = 0; i < Num_ROMs; i++)
 			{
-				GBCL[i].Console_ID = (uint32_t)i;
+				GBCL[i].GBC.ext_num = 0;
 				GBCL[i].GBC.System_Reset();
 			}
 
@@ -53,37 +53,36 @@ namespace GBCHawk
 		bool AC_Connected;
 		bool BD_Connected;
 		bool X4_Connected;
-		bool do_Opp_Next;
-		bool do_Opp_Next_2;
+
+		uint8_t LP1, LP2, LP3, LP4;
 
 		// 4 player adapter variables
 		bool is_pinging;
 		bool is_transmitting;
-		bool time_out_check;
-		bool ready_to_transmit;
-		bool buffer_parity;
+		bool buffering_bytes;
 		bool pre_transmit;
 
-		uint8_t status_byte;
-		uint8_t received_byte;
 		uint8_t temp1_rec, temp2_rec, temp3_rec, temp4_rec;
 
 		uint32_t x4_clock;
-		uint32_t ping_player;
 		uint32_t ping_byte;
 		uint32_t bit_count;
-		uint32_t begin_transmitting_cnt;
+		uint32_t transmitting_cnt;
 		uint32_t transmit_speed;
 		uint32_t num_bytes_transmit;
 		uint32_t transmit_byte;
+		uint32_t buffer_parity_send;
+		uint32_t buffer_parity_receive;
 
+		uint8_t status_byte[4] = { };
+		uint8_t received_byte[16] = { };
 		uint8_t x4_buffer[0x400 * 2] = { };
 
-		void Load_BIOS(uint8_t* bios, bool gbc_gba_flag, uint32_t console_num)
+		void Load_BIOS(uint8_t* bios, bool cgb_gba_flag, uint32_t console_num)
 		{
 			if (console_num < Num_ROMs)
 			{
-				GBCL[console_num].Load_BIOS(bios, gbc_gba_flag);
+				GBCL[console_num].Load_BIOS(bios, cgb_gba_flag);
 			}
 		}
 
@@ -137,28 +136,34 @@ namespace GBCHawk
 			BD_Connected = false;
 			X4_Connected = false;
 
-			do_Opp_Next = false;
-			do_Opp_Next_2 = false;
+			LP1 = LP2 = LP3 = LP4 = 0;
 
 			is_pinging = false;
 			is_transmitting = false;
-			time_out_check = false;
-			ready_to_transmit = false;
-			buffer_parity = false;
+			buffering_bytes = false;
 			pre_transmit = false;
 
-			status_byte = 1;
-			received_byte = 0;
 			temp1_rec = temp2_rec = temp3_rec = temp4_rec = 0;
 
-			x4_clock = 64;
-			ping_player = 1;
+			buffer_parity_send = 0;
+			buffer_parity_receive = 0x400;
+			x4_clock = 0x800;
 			ping_byte = 0;
 			bit_count = 7;
-			begin_transmitting_cnt = 0;
+			transmitting_cnt = 0;
 			transmit_speed = 0;
 			num_bytes_transmit = 0;
 			transmit_byte = 0;
+
+			for (int i = 0; i < 4; i++)
+			{
+				status_byte[i] = i + 1;
+			}
+
+			for (int i = 0; i < 16; i++)
+			{
+				received_byte[i] = 0;
+			}
 
 			for (int i = 0; i < 0x800; i++)
 			{
@@ -169,7 +174,7 @@ namespace GBCHawk
 		void Hard_Reset()
 		{
 			Link_Reset();
-			
+
 			for (int i = 0; i < Num_ROMs; i++)
 			{
 				GBCL[i].Hard_Reset();
@@ -207,13 +212,9 @@ namespace GBCHawk
 					GBCL[i].GBC.Frame_Cycle += 1;
 				}
 
-				if (Num_ROMs == 2)
+				if (Num_ROMs < 4)
 				{
-					Linking2x();
-				}
-				else if (Num_ROMs == 3)
-				{
-					Linking3x();
+					Linking_2_3_x();
 				}
 				else
 				{
@@ -239,277 +240,71 @@ namespace GBCHawk
 			return false;
 		}
 
-		void Linking2x()
+		void Linking_2_3_x()
 		{
-			if (AB_Connected)
+			if (AB_Connected || BC_Connected || AC_Connected)
 			{
 				// the signal to shift out a bit is when serial_clock = 1
-				if (((GBCL[0].GBC.ser_Clock == 1) || (GBCL[0].GBC.ser_Clock == 2)) && (GBCL[0].GBC.ser_Clk_Rate > 0) && !do_Opp_Next)
+				if (GBCL[LP1].GBC.ser_External_tick)
 				{
-					GBCL[0].GBC.ser_Going_Out = (uint8_t)(GBCL[0].GBC.ser_Data >> 7);
+					GBCL[LP1].GBC.ser_Going_Out = (uint8_t)(GBCL[LP1].GBC.ser_Data >> 7);
 
-					if ((GBCL[1].GBC.ser_Clk_Rate == -1) && GBCL[0].GBC.ser_Can_Pulse)
+					if (GBCL[LP2].GBC.ser_Enable && (GBCL[LP2].GBC.ser_Clk_Rate == -1))
 					{
-						GBCL[1].GBC.ser_Clock = GBCL[0].GBC.ser_Clock;
-						GBCL[1].GBC.ser_Going_Out = (uint8_t)(GBCL[1].GBC.ser_Data >> 7);
-						GBCL[1].GBC.ser_Coming_In = GBCL[0].GBC.ser_Going_Out;
+						GBCL[LP2].GBC.ser_Clock = 1;
+
+						GBCL[LP2].GBC.ser_Going_Out = (uint8_t)(GBCL[LP2].GBC.ser_Data >> 7);
+
+						GBCL[LP2].GBC.ser_Coming_In = GBCL[LP1].GBC.ser_Going_Out;
 					}
 
-					GBCL[0].GBC.ser_Coming_In = GBCL[1].GBC.ser_Going_Out;
-					GBCL[0].GBC.ser_Can_Pulse = false;
+					GBCL[LP1].GBC.ser_Coming_In = GBCL[LP2].GBC.ser_Going_Out;
+
+					GBCL[LP1].GBC.ser_External_tick = false;
 				}
-				else if (((GBCL[1].GBC.ser_Clock == 1) || (GBCL[1].GBC.ser_Clock == 2)) && (GBCL[1].GBC.ser_Clk_Rate > 0))
+
+				if (GBCL[LP2].GBC.ser_External_tick)
 				{
-					do_Opp_Next = false;
+					GBCL[LP2].GBC.ser_Going_Out = (uint8_t)(GBCL[LP2].GBC.ser_Data >> 7);
 
-					GBCL[1].GBC.ser_Going_Out = (uint8_t)(GBCL[1].GBC.ser_Data >> 7);
-
-					if ((GBCL[0].GBC.ser_Clk_Rate == -1) && GBCL[1].GBC.ser_Can_Pulse)
+					if (GBCL[LP1].GBC.ser_Enable && (GBCL[LP1].GBC.ser_Clk_Rate == -1))
 					{
-						GBCL[0].GBC.ser_Clock = GBCL[1].GBC.ser_Clock;
-						GBCL[0].GBC.ser_Going_Out = (uint8_t)(GBCL[0].GBC.ser_Data >> 7);
-						GBCL[0].GBC.ser_Coming_In = GBCL[1].GBC.ser_Going_Out;
+						GBCL[LP1].GBC.ser_Clock = 1;
+
+						GBCL[LP1].GBC.ser_Going_Out = (uint8_t)(GBCL[LP1].GBC.ser_Data >> 7);
+
+						GBCL[LP1].GBC.ser_Coming_In = GBCL[LP2].GBC.ser_Going_Out;
 					}
 
-					GBCL[1].GBC.ser_Coming_In = GBCL[0].GBC.ser_Going_Out;
-					GBCL[1].GBC.ser_Can_Pulse = false;
+					GBCL[LP2].GBC.ser_Coming_In = GBCL[LP1].GBC.ser_Going_Out;
 
-					if (GBCL[1].GBC.ser_Clock == 2) { do_Opp_Next = true; }
-				}
-				else
-				{
-					do_Opp_Next = false;
+					GBCL[LP2].GBC.ser_External_tick = false;
 				}
 
 				// do IR transfer
-				if (GBCL[0].GBC.IR_write > 0)
+				if (GBCL[LP1].GBC.IR_write > 0)
 				{
-					GBCL[0].GBC.IR_write--;
-					if (GBCL[0].GBC.IR_write == 0)
+					GBCL[LP1].GBC.IR_write--;
+					if (GBCL[LP1].GBC.IR_write == 0)
 					{
-						GBCL[1].GBC.IR_receive = GBCL[0].GBC.IR_signal;
-						if ((GBCL[1].GBC.IR_self & GBCL[1].GBC.IR_receive) == 2) { GBCL[1].GBC.IR_reg |= 2; }
-						else { GBCL[1].GBC.IR_reg &= 0xFD; }
-						if ((GBCL[0].GBC.IR_self & GBCL[0].GBC.IR_receive) == 2) { GBCL[0].GBC.IR_reg |= 2; }
-						else { GBCL[0].GBC.IR_reg &= 0xFD; }
+						GBCL[LP2].GBC.IR_receive = GBCL[LP1].GBC.IR_signal;
+						if ((GBCL[LP2].GBC.IR_self & GBCL[LP2].GBC.IR_receive) == 2) { GBCL[LP2].GBC.IR_reg |= 2; }
+						else { GBCL[LP2].GBC.IR_reg &= 0xFD; }
+						if ((GBCL[LP1].GBC.IR_self & GBCL[LP1].GBC.IR_receive) == 2) { GBCL[LP1].GBC.IR_reg |= 2; }
+						else { GBCL[LP1].GBC.IR_reg &= 0xFD; }
 					}
 				}
 
-				if (GBCL[1].GBC.IR_write > 0)
+				if (GBCL[LP2].GBC.IR_write > 0)
 				{
-					GBCL[1].GBC.IR_write--;
-					if (GBCL[1].GBC.IR_write == 0)
+					GBCL[LP2].GBC.IR_write--;
+					if (GBCL[LP2].GBC.IR_write == 0)
 					{
-						GBCL[0].GBC.IR_receive = GBCL[1].GBC.IR_signal;
-						if ((GBCL[0].GBC.IR_self & GBCL[0].GBC.IR_receive) == 2) { GBCL[0].GBC.IR_reg |= 2; }
-						else { GBCL[0].GBC.IR_reg &= 0xFD; }
-						if ((GBCL[1].GBC.IR_self & GBCL[1].GBC.IR_receive) == 2) { GBCL[1].GBC.IR_reg |= 2; }
-						else { GBCL[1].GBC.IR_reg &= 0xFD; }
-					}
-				}
-			}
-		}
-
-		void Linking3x()
-		{
-			if (AC_Connected)
-			{
-				// the signal to shift out a bit is when serial_clock = 1
-				if (((GBCL[0].GBC.ser_Clock == 1) || (GBCL[0].GBC.ser_Clock == 2)) && (GBCL[0].GBC.ser_Clk_Rate > 0) && !do_Opp_Next)
-				{
-					GBCL[0].GBC.ser_Going_Out = (uint8_t)(GBCL[0].GBC.ser_Data >> 7);
-
-					if ((GBCL[2].GBC.ser_Clk_Rate == -1) && GBCL[0].GBC.ser_Can_Pulse)
-					{
-						GBCL[2].GBC.ser_Clock = GBCL[0].GBC.ser_Clock;
-						GBCL[2].GBC.ser_Going_Out = (uint8_t)(GBCL[2].GBC.ser_Data >> 7);
-						GBCL[2].GBC.ser_Coming_In = GBCL[0].GBC.ser_Going_Out;
-					}
-
-					GBCL[0].GBC.ser_Coming_In = GBCL[2].GBC.ser_Going_Out;
-					GBCL[0].GBC.ser_Can_Pulse = false;
-				}
-				else if (((GBCL[2].GBC.ser_Clock == 1) || (GBCL[2].GBC.ser_Clock == 2)) && (GBCL[2].GBC.ser_Clk_Rate > 0))
-				{
-					do_Opp_Next = false;
-
-					GBCL[2].GBC.ser_Going_Out = (uint8_t)(GBCL[2].GBC.ser_Data >> 7);
-
-					if ((GBCL[0].GBC.ser_Clk_Rate == -1) && GBCL[2].GBC.ser_Can_Pulse)
-					{
-						GBCL[0].GBC.ser_Clock = GBCL[2].GBC.ser_Clock;
-						GBCL[0].GBC.ser_Going_Out = (uint8_t)(GBCL[0].GBC.ser_Data >> 7);
-						GBCL[0].GBC.ser_Coming_In = GBCL[2].GBC.ser_Going_Out;
-					}
-
-					GBCL[2].GBC.ser_Coming_In = GBCL[0].GBC.ser_Going_Out;
-					GBCL[2].GBC.ser_Can_Pulse = false;
-
-					if (GBCL[2].GBC.ser_Clock == 2) { do_Opp_Next = true; }
-				}
-				else
-				{
-					do_Opp_Next = false;
-				}
-
-				// do IR transfer
-				if (GBCL[0].GBC.IR_write > 0)
-				{
-					GBCL[0].GBC.IR_write--;
-					if (GBCL[0].GBC.IR_write == 0)
-					{
-						GBCL[2].GBC.IR_receive = GBCL[0].GBC.IR_signal;
-						if ((GBCL[2].GBC.IR_self & GBCL[2].GBC.IR_receive) == 2) { GBCL[2].GBC.IR_reg |= 2; }
-						else { GBCL[2].GBC.IR_reg &= 0xFD; }
-						if ((GBCL[0].GBC.IR_self & GBCL[0].GBC.IR_receive) == 2) { GBCL[0].GBC.IR_reg |= 2; }
-						else { GBCL[0].GBC.IR_reg &= 0xFD; }
-					}
-				}
-
-				if (GBCL[2].GBC.IR_write > 0)
-				{
-					GBCL[2].GBC.IR_write--;
-					if (GBCL[2].GBC.IR_write == 0)
-					{
-						GBCL[0].GBC.IR_receive = GBCL[2].GBC.IR_signal;
-						if ((GBCL[0].GBC.IR_self & GBCL[0].GBC.IR_receive) == 2) { GBCL[0].GBC.IR_reg |= 2; }
-						else { GBCL[0].GBC.IR_reg &= 0xFD; }
-						if ((GBCL[2].GBC.IR_self & GBCL[2].GBC.IR_receive) == 2) { GBCL[2].GBC.IR_reg |= 2; }
-						else { GBCL[2].GBC.IR_reg &= 0xFD; }
-					}
-				}
-			}
-			else if (BC_Connected)
-			{
-				// the signal to shift out a bit is when serial_clock = 1
-				if (((GBCL[2].GBC.ser_Clock == 1) || (GBCL[2].GBC.ser_Clock == 2)) && (GBCL[2].GBC.ser_Clk_Rate > 0) && !do_Opp_Next)
-				{
-					GBCL[2].GBC.ser_Going_Out = (uint8_t)(GBCL[2].GBC.ser_Data >> 7);
-
-					if ((GBCL[1].GBC.ser_Clk_Rate == -1) && GBCL[2].GBC.ser_Can_Pulse)
-					{
-						GBCL[1].GBC.ser_Clock = GBCL[2].GBC.ser_Clock;
-						GBCL[1].GBC.ser_Going_Out = (uint8_t)(GBCL[1].GBC.ser_Data >> 7);
-						GBCL[1].GBC.ser_Coming_In = GBCL[2].GBC.ser_Going_Out;
-					}
-
-					GBCL[2].GBC.ser_Coming_In = GBCL[1].GBC.ser_Going_Out;
-					GBCL[2].GBC.ser_Can_Pulse = false;
-				}
-				else if (((GBCL[1].GBC.ser_Clock == 1) || (GBCL[1].GBC.ser_Clock == 2)) && (GBCL[1].GBC.ser_Clk_Rate > 0))
-				{
-					do_Opp_Next = false;
-
-					GBCL[1].GBC.ser_Going_Out = (uint8_t)(GBCL[1].GBC.ser_Data >> 7);
-
-					if ((GBCL[2].GBC.ser_Clk_Rate == -1) && GBCL[1].GBC.ser_Can_Pulse)
-					{
-						GBCL[2].GBC.ser_Clock = GBCL[1].GBC.ser_Clock;
-						GBCL[2].GBC.ser_Going_Out = (uint8_t)(GBCL[2].GBC.ser_Data >> 7);
-						GBCL[2].GBC.ser_Coming_In = GBCL[1].GBC.ser_Going_Out;
-					}
-
-					GBCL[1].GBC.ser_Coming_In = GBCL[2].GBC.ser_Going_Out;
-					GBCL[1].GBC.ser_Can_Pulse = false;
-
-					if (GBCL[1].GBC.ser_Clock == 2) { do_Opp_Next = true; }
-				}
-				else
-				{
-					do_Opp_Next = false;
-				}
-
-				// do IR transfer
-				if (GBCL[2].GBC.IR_write > 0)
-				{
-					GBCL[2].GBC.IR_write--;
-					if (GBCL[2].GBC.IR_write == 0)
-					{
-						GBCL[1].GBC.IR_receive = GBCL[2].GBC.IR_signal;
-						if ((GBCL[1].GBC.IR_self & GBCL[1].GBC.IR_receive) == 2) { GBCL[1].GBC.IR_reg |= 2; }
-						else { GBCL[1].GBC.IR_reg &= 0xFD; }
-						if ((GBCL[2].GBC.IR_self & GBCL[2].GBC.IR_receive) == 2) { GBCL[2].GBC.IR_reg |= 2; }
-						else { GBCL[2].GBC.IR_reg &= 0xFD; }
-					}
-				}
-
-				if (GBCL[1].GBC.IR_write > 0)
-				{
-					GBCL[1].GBC.IR_write--;
-					if (GBCL[1].GBC.IR_write == 0)
-					{
-						GBCL[2].GBC.IR_receive = GBCL[1].GBC.IR_signal;
-						if ((GBCL[2].GBC.IR_self & GBCL[2].GBC.IR_receive) == 2) { GBCL[2].GBC.IR_reg |= 2; }
-						else { GBCL[2].GBC.IR_reg &= 0xFD; }
-						if ((GBCL[1].GBC.IR_self & GBCL[1].GBC.IR_receive) == 2) { GBCL[1].GBC.IR_reg |= 2; }
-						else { GBCL[1].GBC.IR_reg &= 0xFD; }
-					}
-				}
-			}
-			else if (AB_Connected)
-			{
-				// the signal to shift out a bit is when serial_clock = 1
-				if (((GBCL[1].GBC.ser_Clock == 1) || (GBCL[1].GBC.ser_Clock == 2)) && (GBCL[1].GBC.ser_Clk_Rate > 0) && !do_Opp_Next)
-				{
-					GBCL[1].GBC.ser_Going_Out = (uint8_t)(GBCL[1].GBC.ser_Data >> 7);
-
-					if ((GBCL[0].GBC.ser_Clk_Rate == -1) && GBCL[1].GBC.ser_Can_Pulse)
-					{
-						GBCL[0].GBC.ser_Clock = GBCL[1].GBC.ser_Clock;
-						GBCL[0].GBC.ser_Going_Out = (uint8_t)(GBCL[0].GBC.ser_Data >> 7);
-						GBCL[0].GBC.ser_Coming_In = GBCL[1].GBC.ser_Going_Out;
-					}
-
-					GBCL[1].GBC.ser_Coming_In = GBCL[0].GBC.ser_Going_Out;
-					GBCL[1].GBC.ser_Can_Pulse = false;
-				}
-				else if (((GBCL[0].GBC.ser_Clock == 1) || (GBCL[0].GBC.ser_Clock == 2)) && (GBCL[0].GBC.ser_Clk_Rate > 0))
-				{
-					do_Opp_Next = false;
-
-					GBCL[0].GBC.ser_Going_Out = (uint8_t)(GBCL[0].GBC.ser_Data >> 7);
-
-					if ((GBCL[1].GBC.ser_Clk_Rate == -1) && GBCL[0].GBC.ser_Can_Pulse)
-					{
-						GBCL[1].GBC.ser_Clock = GBCL[0].GBC.ser_Clock;
-						GBCL[1].GBC.ser_Going_Out = (uint8_t)(GBCL[1].GBC.ser_Data >> 7);
-						GBCL[1].GBC.ser_Coming_In = GBCL[0].GBC.ser_Going_Out;
-					}
-
-					GBCL[0].GBC.ser_Coming_In = GBCL[1].GBC.ser_Going_Out;
-					GBCL[0].GBC.ser_Can_Pulse = false;
-
-					if (GBCL[0].GBC.ser_Clock == 2) { do_Opp_Next = true; }
-				}
-				else
-				{
-					do_Opp_Next = false;
-				}
-
-				// do IR transfer
-				if (GBCL[1].GBC.IR_write > 0)
-				{
-					GBCL[1].GBC.IR_write--;
-					if (GBCL[1].GBC.IR_write == 0)
-					{
-						GBCL[0].GBC.IR_receive = GBCL[1].GBC.IR_signal;
-						if ((GBCL[0].GBC.IR_self & GBCL[0].GBC.IR_receive) == 2) { GBCL[0].GBC.IR_reg |= 2; }
-						else { GBCL[0].GBC.IR_reg &= 0xFD; }
-						if ((GBCL[1].GBC.IR_self & GBCL[1].GBC.IR_receive) == 2) { GBCL[1].GBC.IR_reg |= 2; }
-						else { GBCL[1].GBC.IR_reg &= 0xFD; }
-					}
-				}
-
-				if (GBCL[0].GBC.IR_write > 0)
-				{
-					GBCL[0].GBC.IR_write--;
-					if (GBCL[0].GBC.IR_write == 0)
-					{
-						GBCL[1].GBC.IR_receive = GBCL[0].GBC.IR_signal;
-						if ((GBCL[1].GBC.IR_self & GBCL[1].GBC.IR_receive) == 2) { GBCL[1].GBC.IR_reg |= 2; }
-						else { GBCL[1].GBC.IR_reg &= 0xFD; }
-						if ((GBCL[0].GBC.IR_self & GBCL[0].GBC.IR_receive) == 2) { GBCL[0].GBC.IR_reg |= 2; }
-						else { GBCL[0].GBC.IR_reg &= 0xFD; }
+						GBCL[LP1].GBC.IR_receive = GBCL[LP2].GBC.IR_signal;
+						if ((GBCL[LP1].GBC.IR_self & GBCL[LP1].GBC.IR_receive) == 2) { GBCL[LP1].GBC.IR_reg |= 2; }
+						else { GBCL[LP1].GBC.IR_reg &= 0xFD; }
+						if ((GBCL[LP2].GBC.IR_self & GBCL[LP2].GBC.IR_receive) == 2) { GBCL[LP2].GBC.IR_reg |= 2; }
+						else { GBCL[LP2].GBC.IR_reg &= 0xFD; }
 					}
 				}
 			}
@@ -517,238 +312,133 @@ namespace GBCHawk
 
 		void Linking2x2()
 		{
-			if (AC_Connected)
+			if (AB_Connected || AC_Connected || AD_Connected)
 			{
 				// the signal to shift out a bit is when serial_clock = 1
-				if (((GBCL[0].GBC.ser_Clock == 1) || (GBCL[0].GBC.ser_Clock == 2)) && (GBCL[0].GBC.ser_Clk_Rate > 0) && !do_Opp_Next)
+				if (GBCL[LP1].GBC.ser_External_tick)
 				{
-					GBCL[0].GBC.ser_Going_Out = (uint8_t)(GBCL[0].GBC.ser_Data >> 7);
+					GBCL[LP1].GBC.ser_Going_Out = (uint8_t)(GBCL[LP1].GBC.ser_Data >> 7);
 
-					if ((GBCL[1].GBC.ser_Clk_Rate == -1) && GBCL[0].GBC.ser_Can_Pulse)
+					if (GBCL[LP2].GBC.ser_Enable && (GBCL[LP2].GBC.ser_Clk_Rate == -1))
 					{
-						GBCL[1].GBC.ser_Clock = GBCL[0].GBC.ser_Clock;
-						GBCL[1].GBC.ser_Going_Out = (uint8_t)(GBCL[1].GBC.ser_Data >> 7);
-						GBCL[1].GBC.ser_Coming_In = GBCL[0].GBC.ser_Going_Out;
+						GBCL[LP2].GBC.ser_Clock = 1;
+
+						GBCL[LP2].GBC.ser_Going_Out = (uint8_t)(GBCL[LP2].GBC.ser_Data >> 7);
+
+						GBCL[LP2].GBC.ser_Coming_In = GBCL[LP1].GBC.ser_Going_Out;
 					}
 
-					GBCL[0].GBC.ser_Coming_In = GBCL[1].GBC.ser_Going_Out;
-					GBCL[0].GBC.ser_Can_Pulse = false;
+					GBCL[LP1].GBC.ser_Coming_In = GBCL[LP2].GBC.ser_Going_Out;
+
+					GBCL[LP1].GBC.ser_External_tick = false;
 				}
-				else if (((GBCL[1].GBC.ser_Clock == 1) || (GBCL[1].GBC.ser_Clock == 2)) && (GBCL[1].GBC.ser_Clk_Rate > 0))
+
+				if (GBCL[LP2].GBC.ser_External_tick)
 				{
-					do_Opp_Next = false;
+					GBCL[LP2].GBC.ser_Going_Out = (uint8_t)(GBCL[LP2].GBC.ser_Data >> 7);
 
-					GBCL[1].GBC.ser_Going_Out = (uint8_t)(GBCL[1].GBC.ser_Data >> 7);
-
-					if ((GBCL[0].GBC.ser_Clk_Rate == -1) && GBCL[1].GBC.ser_Can_Pulse)
+					if (GBCL[LP1].GBC.ser_Enable && (GBCL[LP1].GBC.ser_Clk_Rate == -1))
 					{
-						GBCL[0].GBC.ser_Clock = GBCL[1].GBC.ser_Clock;
-						GBCL[0].GBC.ser_Going_Out = (uint8_t)(GBCL[0].GBC.ser_Data >> 7);
-						GBCL[0].GBC.ser_Coming_In = GBCL[1].GBC.ser_Going_Out;
+						GBCL[LP1].GBC.ser_Clock = 1;
+
+						GBCL[LP1].GBC.ser_Going_Out = (uint8_t)(GBCL[LP1].GBC.ser_Data >> 7);
+
+						GBCL[LP1].GBC.ser_Coming_In = GBCL[LP2].GBC.ser_Going_Out;
 					}
 
-					GBCL[1].GBC.ser_Coming_In = GBCL[0].GBC.ser_Going_Out;
-					GBCL[1].GBC.ser_Can_Pulse = false;
+					GBCL[LP2].GBC.ser_Coming_In = GBCL[LP1].GBC.ser_Going_Out;
 
-					if (GBCL[1].GBC.ser_Clock == 2) { do_Opp_Next = true; }
-				}
-				else
-				{
-					do_Opp_Next = false;
+					GBCL[LP2].GBC.ser_External_tick = false;
 				}
 
-				// the signal to shift out a bit is when serial_clock = 1
-				if (((GBCL[2].GBC.ser_Clock == 1) || (GBCL[2].GBC.ser_Clock == 2)) && (GBCL[2].GBC.ser_Clk_Rate > 0) && !do_Opp_Next_2)
+				if (GBCL[LP3].GBC.ser_External_tick)
 				{
-					GBCL[2].GBC.ser_Going_Out = (uint8_t)(GBCL[2].GBC.ser_Data >> 7);
+					GBCL[LP3].GBC.ser_Going_Out = (uint8_t)(GBCL[LP3].GBC.ser_Data >> 7);
 
-					if ((GBCL[3].GBC.ser_Clk_Rate == -1) && GBCL[2].GBC.ser_Can_Pulse)
+					if (GBCL[LP4].GBC.ser_Enable && (GBCL[LP4].GBC.ser_Clk_Rate == -1))
 					{
-						GBCL[3].GBC.ser_Clock = GBCL[2].GBC.ser_Clock;
-						GBCL[3].GBC.ser_Going_Out = (uint8_t)(GBCL[3].GBC.ser_Data >> 7);
-						GBCL[3].GBC.ser_Coming_In = GBCL[2].GBC.ser_Going_Out;
+						GBCL[LP4].GBC.ser_Clock = 1;
+
+						GBCL[LP4].GBC.ser_Going_Out = (uint8_t)(GBCL[LP4].GBC.ser_Data >> 7);
+
+						GBCL[LP4].GBC.ser_Coming_In = GBCL[LP3].GBC.ser_Going_Out;
 					}
 
-					GBCL[2].GBC.ser_Coming_In = GBCL[3].GBC.ser_Going_Out;
-					GBCL[2].GBC.ser_Can_Pulse = false;
+					GBCL[LP3].GBC.ser_Coming_In = GBCL[LP4].GBC.ser_Going_Out;
+
+					GBCL[LP3].GBC.ser_External_tick = false;
 				}
-				else if (((GBCL[3].GBC.ser_Clock == 1) || (GBCL[3].GBC.ser_Clock == 2)) && (GBCL[3].GBC.ser_Clk_Rate > 0))
+
+				if (GBCL[LP4].GBC.ser_External_tick)
 				{
-					do_Opp_Next_2 = false;
+					GBCL[LP4].GBC.ser_Going_Out = (uint8_t)(GBCL[LP4].GBC.ser_Data >> 7);
 
-					GBCL[3].GBC.ser_Going_Out = (uint8_t)(GBCL[3].GBC.ser_Data >> 7);
-
-					if ((GBCL[2].GBC.ser_Clk_Rate == -1) && GBCL[3].GBC.ser_Can_Pulse)
+					if (GBCL[LP3].GBC.ser_Enable && (GBCL[LP3].GBC.ser_Clk_Rate == -1))
 					{
-						GBCL[2].GBC.ser_Clock = GBCL[3].GBC.ser_Clock;
-						GBCL[2].GBC.ser_Going_Out = (uint8_t)(GBCL[2].GBC.ser_Data >> 7);
-						GBCL[2].GBC.ser_Coming_In = GBCL[3].GBC.ser_Going_Out;
+						GBCL[LP3].GBC.ser_Clock = 1;
+
+						GBCL[LP3].GBC.ser_Going_Out = (uint8_t)(GBCL[LP3].GBC.ser_Data >> 7);
+
+						GBCL[LP3].GBC.ser_Coming_In = GBCL[LP4].GBC.ser_Going_Out;
 					}
 
-					GBCL[3].GBC.ser_Coming_In = GBCL[2].GBC.ser_Going_Out;
-					GBCL[3].GBC.ser_Can_Pulse = false;
+					GBCL[LP4].GBC.ser_Coming_In = GBCL[LP3].GBC.ser_Going_Out;
 
-					if (GBCL[3].GBC.ser_Clock == 2) { do_Opp_Next_2 = true; }
+					GBCL[LP4].GBC.ser_External_tick = false;
 				}
-				else
-				{
-					do_Opp_Next_2 = false;
-				}
-			}
-			else if (AB_Connected)
-			{
-				// the signal to shift out a bit is when serial_clock = 1
-				if (((GBCL[0].GBC.ser_Clock == 1) || (GBCL[0].GBC.ser_Clock == 2)) && (GBCL[0].GBC.ser_Clk_Rate > 0) && !do_Opp_Next)
-				{
-					GBCL[0].GBC.ser_Going_Out = (uint8_t)(GBCL[0].GBC.ser_Data >> 7);
 
-					if ((GBCL[3].GBC.ser_Clk_Rate == -1) && GBCL[0].GBC.ser_Can_Pulse)
+				// do IR transfer
+				if (GBCL[LP1].GBC.IR_write > 0)
+				{
+					GBCL[LP1].GBC.IR_write--;
+					if (GBCL[LP1].GBC.IR_write == 0)
 					{
-						GBCL[3].GBC.ser_Clock = GBCL[0].GBC.ser_Clock;
-						GBCL[3].GBC.ser_Going_Out = (uint8_t)(GBCL[3].GBC.ser_Data >> 7);
-						GBCL[3].GBC.ser_Coming_In = GBCL[0].GBC.ser_Going_Out;
+						GBCL[LP2].GBC.IR_receive = GBCL[LP1].GBC.IR_signal;
+						if ((GBCL[LP2].GBC.IR_self & GBCL[LP2].GBC.IR_receive) == 2) { GBCL[LP2].GBC.IR_reg |= 2; }
+						else { GBCL[LP2].GBC.IR_reg &= 0xFD; }
+						if ((GBCL[LP1].GBC.IR_self & GBCL[LP1].GBC.IR_receive) == 2) { GBCL[LP1].GBC.IR_reg |= 2; }
+						else { GBCL[LP1].GBC.IR_reg &= 0xFD; }
 					}
-
-					GBCL[0].GBC.ser_Coming_In = GBCL[3].GBC.ser_Going_Out;
-					GBCL[0].GBC.ser_Can_Pulse = false;
 				}
-				else if (((GBCL[3].GBC.ser_Clock == 1) || (GBCL[3].GBC.ser_Clock == 2)) && (GBCL[3].GBC.ser_Clk_Rate > 0))
+
+				if (GBCL[LP2].GBC.IR_write > 0)
 				{
-					do_Opp_Next = false;
-
-					GBCL[3].GBC.ser_Going_Out = (uint8_t)(GBCL[3].GBC.ser_Data >> 7);
-
-					if ((GBCL[0].GBC.ser_Clk_Rate == -1) && GBCL[3].GBC.ser_Can_Pulse)
+					GBCL[LP2].GBC.IR_write--;
+					if (GBCL[LP2].GBC.IR_write == 0)
 					{
-						GBCL[0].GBC.ser_Clock = GBCL[3].GBC.ser_Clock;
-						GBCL[0].GBC.ser_Going_Out = (uint8_t)(GBCL[0].GBC.ser_Data >> 7);
-						GBCL[0].GBC.ser_Coming_In = GBCL[3].GBC.ser_Going_Out;
+						GBCL[LP1].GBC.IR_receive = GBCL[LP2].GBC.IR_signal;
+						if ((GBCL[LP1].GBC.IR_self & GBCL[LP1].GBC.IR_receive) == 2) { GBCL[LP1].GBC.IR_reg |= 2; }
+						else { GBCL[LP1].GBC.IR_reg &= 0xFD; }
+						if ((GBCL[LP2].GBC.IR_self & GBCL[LP2].GBC.IR_receive) == 2) { GBCL[LP2].GBC.IR_reg |= 2; }
+						else { GBCL[LP2].GBC.IR_reg &= 0xFD; }
 					}
-
-					GBCL[3].GBC.ser_Coming_In = GBCL[0].GBC.ser_Going_Out;
-					GBCL[3].GBC.ser_Can_Pulse = false;
-
-					if (GBCL[3].GBC.ser_Clock == 2) { do_Opp_Next = true; }
-				}
-				else
-				{
-					do_Opp_Next = false;
 				}
 
-				// the signal to shift out a bit is when serial_clock = 1
-				if (((GBCL[1].GBC.ser_Clock == 1) || (GBCL[1].GBC.ser_Clock == 2)) && (GBCL[1].GBC.ser_Clk_Rate > 0) && !do_Opp_Next_2)
+				// do IR transfer
+				if (GBCL[LP3].GBC.IR_write > 0)
 				{
-					GBCL[1].GBC.ser_Going_Out = (uint8_t)(GBCL[1].GBC.ser_Data >> 7);
-
-					if ((GBCL[2].GBC.ser_Clk_Rate == -1) && GBCL[1].GBC.ser_Can_Pulse)
+					GBCL[LP3].GBC.IR_write--;
+					if (GBCL[LP3].GBC.IR_write == 0)
 					{
-						GBCL[2].GBC.ser_Clock = GBCL[1].GBC.ser_Clock;
-						GBCL[2].GBC.ser_Going_Out = (uint8_t)(GBCL[2].GBC.ser_Data >> 7);
-						GBCL[2].GBC.ser_Coming_In = GBCL[1].GBC.ser_Going_Out;
+						GBCL[LP4].GBC.IR_receive = GBCL[LP3].GBC.IR_signal;
+						if ((GBCL[LP4].GBC.IR_self & GBCL[LP4].GBC.IR_receive) == 2) { GBCL[LP4].GBC.IR_reg |= 2; }
+						else { GBCL[LP4].GBC.IR_reg &= 0xFD; }
+						if ((GBCL[LP3].GBC.IR_self & GBCL[LP3].GBC.IR_receive) == 2) { GBCL[LP3].GBC.IR_reg |= 2; }
+						else { GBCL[LP3].GBC.IR_reg &= 0xFD; }
 					}
-
-					GBCL[1].GBC.ser_Coming_In = GBCL[2].GBC.ser_Going_Out;
-					GBCL[1].GBC.ser_Can_Pulse = false;
 				}
-				else if (((GBCL[2].GBC.ser_Clock == 1) || (GBCL[2].GBC.ser_Clock == 2)) && (GBCL[2].GBC.ser_Clk_Rate > 0))
+
+				if (GBCL[LP4].GBC.IR_write > 0)
 				{
-					do_Opp_Next_2 = false;
-
-					GBCL[2].GBC.ser_Going_Out = (uint8_t)(GBCL[2].GBC.ser_Data >> 7);
-
-					if ((GBCL[1].GBC.ser_Clk_Rate == -1) && GBCL[2].GBC.ser_Can_Pulse)
+					GBCL[LP4].GBC.IR_write--;
+					if (GBCL[LP4].GBC.IR_write == 0)
 					{
-						GBCL[1].GBC.ser_Clock = GBCL[2].GBC.ser_Clock;
-						GBCL[1].GBC.ser_Going_Out = (uint8_t)(GBCL[1].GBC.ser_Data >> 7);
-						GBCL[1].GBC.ser_Coming_In = GBCL[2].GBC.ser_Going_Out;
+						GBCL[LP3].GBC.IR_receive = GBCL[LP4].GBC.IR_signal;
+						if ((GBCL[LP3].GBC.IR_self & GBCL[LP3].GBC.IR_receive) == 2) { GBCL[LP3].GBC.IR_reg |= 2; }
+						else { GBCL[LP3].GBC.IR_reg &= 0xFD; }
+						if ((GBCL[LP4].GBC.IR_self & GBCL[LP4].GBC.IR_receive) == 2) { GBCL[LP4].GBC.IR_reg |= 2; }
+						else { GBCL[LP4].GBC.IR_reg &= 0xFD; }
 					}
-
-					GBCL[2].GBC.ser_Coming_In = GBCL[1].GBC.ser_Going_Out;
-					GBCL[2].GBC.ser_Can_Pulse = false;
-
-					if (GBCL[2].GBC.ser_Clock == 2) { do_Opp_Next_2 = true; }
-				}
-				else
-				{
-					do_Opp_Next_2 = false;
-				}
-			}
-			else if (AD_Connected)
-			{
-				// the signal to shift out a bit is when serial_clock = 1
-				if (((GBCL[2].GBC.ser_Clock == 1) || (GBCL[2].GBC.ser_Clock == 2)) && (GBCL[2].GBC.ser_Clk_Rate > 0) && !do_Opp_Next)
-				{
-					GBCL[2].GBC.ser_Going_Out = (uint8_t)(GBCL[2].GBC.ser_Data >> 7);
-
-					if ((GBCL[0].GBC.ser_Clk_Rate == -1) && GBCL[2].GBC.ser_Can_Pulse)
-					{
-						GBCL[0].GBC.ser_Clock = GBCL[2].GBC.ser_Clock;
-						GBCL[0].GBC.ser_Going_Out = (uint8_t)(GBCL[0].GBC.ser_Data >> 7);
-						GBCL[0].GBC.ser_Coming_In = GBCL[2].GBC.ser_Going_Out;
-					}
-
-					GBCL[2].GBC.ser_Coming_In = GBCL[0].GBC.ser_Going_Out;
-					GBCL[2].GBC.ser_Can_Pulse = false;
-				}
-				else if (((GBCL[0].GBC.ser_Clock == 1) || (GBCL[0].GBC.ser_Clock == 2)) && (GBCL[0].GBC.ser_Clk_Rate > 0))
-				{
-					do_Opp_Next = false;
-
-					GBCL[0].GBC.ser_Going_Out = (uint8_t)(GBCL[0].GBC.ser_Data >> 7);
-
-					if ((GBCL[2].GBC.ser_Clk_Rate == -1) && GBCL[0].GBC.ser_Can_Pulse)
-					{
-						GBCL[2].GBC.ser_Clock = GBCL[0].GBC.ser_Clock;
-						GBCL[2].GBC.ser_Going_Out = (uint8_t)(GBCL[2].GBC.ser_Data >> 7);
-						GBCL[2].GBC.ser_Coming_In = GBCL[0].GBC.ser_Going_Out;
-					}
-
-					GBCL[0].GBC.ser_Coming_In = GBCL[2].GBC.ser_Going_Out;
-					GBCL[0].GBC.ser_Can_Pulse = false;
-
-					if (GBCL[0].GBC.ser_Clock == 2) { do_Opp_Next = true; }
-				}
-				else
-				{
-					do_Opp_Next = false;
-				}
-
-				// the signal to shift out a bit is when serial_clock = 1
-				if (((GBCL[1].GBC.ser_Clock == 1) || (GBCL[1].GBC.ser_Clock == 2)) && (GBCL[1].GBC.ser_Clk_Rate > 0) && !do_Opp_Next_2)
-				{
-					GBCL[1].GBC.ser_Going_Out = (uint8_t)(GBCL[1].GBC.ser_Data >> 7);
-
-					if ((GBCL[3].GBC.ser_Clk_Rate == -1) && GBCL[1].GBC.ser_Can_Pulse)
-					{
-						GBCL[3].GBC.ser_Clock = GBCL[1].GBC.ser_Clock;
-						GBCL[3].GBC.ser_Going_Out = (uint8_t)(GBCL[3].GBC.ser_Data >> 7);
-						GBCL[3].GBC.ser_Coming_In = GBCL[1].GBC.ser_Going_Out;
-					}
-
-					GBCL[1].GBC.ser_Coming_In = GBCL[3].GBC.ser_Going_Out;
-					GBCL[1].GBC.ser_Can_Pulse = false;
-				}
-				else if (((GBCL[3].GBC.ser_Clock == 1) || (GBCL[3].GBC.ser_Clock == 2)) && (GBCL[3].GBC.ser_Clk_Rate > 0))
-				{
-					do_Opp_Next_2 = false;
-
-					GBCL[3].GBC.ser_Going_Out = (uint8_t)(GBCL[3].GBC.ser_Data >> 7);
-
-					if ((GBCL[1].GBC.ser_Clk_Rate == -1) && GBCL[3].GBC.ser_Can_Pulse)
-					{
-						GBCL[1].GBC.ser_Clock = GBCL[3].GBC.ser_Clock;
-						GBCL[1].GBC.ser_Going_Out = (uint8_t)(GBCL[1].GBC.ser_Data >> 7);
-						GBCL[1].GBC.ser_Coming_In = GBCL[3].GBC.ser_Going_Out;
-					}
-
-					GBCL[3].GBC.ser_Coming_In = GBCL[1].GBC.ser_Going_Out;
-					GBCL[3].GBC.ser_Can_Pulse = false;
-
-					if (GBCL[3].GBC.ser_Clock == 2) { do_Opp_Next_2 = true; }
-				}
-				else
-				{
-					do_Opp_Next_2 = false;
 				}
 			}
 		}
@@ -761,427 +451,205 @@ namespace GBCHawk
 			{
 				if (is_transmitting)
 				{
-					if (ready_to_transmit)
+					// send and receive data simulatnaeously from the gameboys
+					for (int i = 0; i < 4; i++)
 					{
-						// fill the buffer on the second pass
-						GBCL[0].GBC.ser_Clock = 1;
-						GBCL[0].GBC.ser_Going_Out = (uint8_t)(GBCL[0].GBC.ser_Data >> 7);
-						GBCL[0].GBC.ser_Coming_In = (uint8_t)((x4_buffer[transmit_byte + (buffer_parity ? 0x400 : 0)] >> bit_count) & 1);
-						temp1_rec = (uint8_t)((temp1_rec << 1) | GBCL[0].GBC.ser_Going_Out);
-
-						if ((status_byte & 0x20) == 0x20)
+						if ((GBCL[i].GBC.ser_Clk_Rate == -1) && Bit_Test(GBCL[i].GBC.ser_Control, 7))
 						{
-							GBCL[1].GBC.ser_Clock = 1;
-							GBCL[1].GBC.ser_Going_Out = (uint8_t)(GBCL[1].GBC.ser_Data >> 7);
-							GBCL[1].GBC.ser_Coming_In = (uint8_t)((x4_buffer[transmit_byte + (buffer_parity ? 0x400 : 0)] >> bit_count) & 1);
-
-							temp2_rec = (uint8_t)((temp2_rec << 1) | GBCL[1].GBC.ser_Going_Out);
-						}
-						else
-						{
-							temp2_rec = (uint8_t)((temp2_rec << 1) | 0);
+							GBCL[i].GBC.ser_Clock = 1;
+							GBCL[i].GBC.ser_Going_Out = (uint8_t)(GBCL[i].GBC.ser_Data >> 7);
+							GBCL[i].GBC.ser_Coming_In = (uint8_t)((x4_buffer[buffer_parity_send + transmitting_cnt] >> bit_count) & 1);
 						}
 
-						if ((status_byte & 0x40) == 0x40)
+						if ((transmitting_cnt >= 1) && (transmitting_cnt <= num_bytes_transmit))
 						{
-							GBCL[2].GBC.ser_Clock = 1;
-							GBCL[2].GBC.ser_Going_Out = (uint8_t)(GBCL[2].GBC.ser_Data >> 7);
-							GBCL[2].GBC.ser_Coming_In = (uint8_t)((x4_buffer[transmit_byte + (buffer_parity ? 0x400 : 0)] >> bit_count) & 1);
-
-							temp3_rec = (uint8_t)((temp3_rec << 1) | GBCL[2].GBC.ser_Going_Out);
+							x4_buffer[buffer_parity_receive + num_bytes_transmit * i + transmitting_cnt - 1] |= (uint8_t)(GBCL[i].GBC.ser_Going_Out << bit_count);
 						}
-						else
+					}
+
+					bit_count--;
+
+					if (bit_count == -1)
+					{
+						bit_count = 7;
+
+						transmitting_cnt++;
+
+						// following pan docs for now
+						x4_clock = 0xDB0 + 0x40 + (transmit_speed >> 4) * 0x1B6;
+
+						if (transmitting_cnt == (num_bytes_transmit * 4))
 						{
-							temp3_rec = (uint8_t)((temp3_rec << 1) | 0);
-						}
+							transmitting_cnt = 0;
 
-						if ((status_byte & 0x80) == 0x80)
-						{
-							GBCL[3].GBC.ser_Clock = 1;
-							GBCL[3].GBC.ser_Going_Out = (uint8_t)(GBCL[3].GBC.ser_Data >> 7);
-							GBCL[3].GBC.ser_Coming_In = (uint8_t)((x4_buffer[transmit_byte + (buffer_parity ? 0x400 : 0)] >> bit_count) & 1);
-
-							temp4_rec = (uint8_t)((temp4_rec << 1) | GBCL[3].GBC.ser_Going_Out);
-						}
-						else
-						{
-							temp4_rec = (uint8_t)((temp4_rec << 1) | 0);
-						}
-
-						bit_count--;
-						x4_clock = 512 + transmit_speed * 8;
-
-						if (bit_count == -1)
-						{
-							bit_count = 7;
-							x4_clock = 64;
-							ready_to_transmit = false;
-
-							if ((transmit_byte >= 1) && (transmit_byte < (num_bytes_transmit + 1)))
+							if (buffer_parity_send == 0)
 							{
-								x4_buffer[(buffer_parity ? 0 : 0x400) + (transmit_byte - 1)] = temp1_rec;
-								x4_buffer[(buffer_parity ? 0 : 0x400) + num_bytes_transmit + (transmit_byte - 1)] = temp2_rec;
-								x4_buffer[(buffer_parity ? 0 : 0x400) + num_bytes_transmit * 2 + (transmit_byte - 1)] = temp3_rec;
-								x4_buffer[(buffer_parity ? 0 : 0x400) + num_bytes_transmit * 3 + (transmit_byte - 1)] = temp4_rec;
+								buffer_parity_send = 0x400;
+							}
+							else
+							{
+								buffer_parity_send = 0;
 							}
 
-							//Console.WriteLine(temp1_rec + " " + temp2_rec + " " + temp3_rec + " " + temp4_rec + " " + transmit_byte);
-
-							Message_String = "Transmit: " + to_string(temp1_rec) + " " + to_string(temp2_rec) + " " + to_string(temp3_rec) + " " + to_string(temp4_rec) + " " + to_string(transmit_byte);
-
-							MessageCallback(Message_String.length());
-
-							transmit_byte++;
-
-							if (transmit_byte == num_bytes_transmit * 4)
+							if (buffer_parity_receive == 0)
 							{
-								transmit_byte = 0;
-								buffer_parity = !buffer_parity;
+								buffer_parity_receive = 0x400;
 							}
+							else
+							{
+								buffer_parity_receive = 0;
+							}
+
+							// reset the new receive buffer
+							for (int i = 0; i < 4 * num_bytes_transmit; i++)
+							{
+								x4_buffer[buffer_parity_receive + i] = 0;
+							}
+
+							// following pan docs for now
+							x4_clock = 0x10800 + 0x40 + (transmit_speed & 0xF) * 0xF80;
 						}
 					}
 					else
 					{
-						if ((GBCL[0].GBC.ser_Clk_Rate == -1) && Bit_Test(GBCL[0].GBC.ser_Control, 7))
-						{
-							ready_to_transmit = true;
-
-							if ((status_byte & 0x20) == 0x20)
-							{
-								if (!((GBCL[1].GBC.ser_Clk_Rate == -1) && Bit_Test(GBCL[1].GBC.ser_Control, 7))) { ready_to_transmit = false; }
-							}
-							if ((status_byte & 0x40) == 0x40)
-							{
-								if (!((GBCL[2].GBC.ser_Clk_Rate == -1) && Bit_Test(GBCL[2].GBC.ser_Control, 7))) { ready_to_transmit = false; }
-							}
-							if ((status_byte & 0x80) == 0x80)
-							{
-								if (!((GBCL[3].GBC.ser_Clk_Rate == -1) && Bit_Test(GBCL[3].GBC.ser_Control, 7))) { ready_to_transmit = false; }
-							}
-						}
-
-						if (ready_to_transmit)
-						{
-							x4_clock = 512 + transmit_speed * 8;
-						}
-						else
-						{
-							x4_clock = 64;
-						}
+						x4_clock = 0x40;
 					}
 				}
 				else if (is_pinging)
 				{
-					if (ping_byte == 0)
+					// the next 3 bytes are the status byte (which may be updated in between each transfer)
+					for (int i = 0; i < 4; i++)
 					{
-						// first byte sent is 0xFE
-						if (ping_player == 1)
+						if ((GBCL[i].GBC.ser_Clk_Rate == -1) && Bit_Test(GBCL[i].GBC.ser_Control, 7))
 						{
-							if ((GBCL[0].GBC.ser_Clk_Rate == -1) && Bit_Test(GBCL[0].GBC.ser_Control, 7))
+							GBCL[i].GBC.ser_Clock = 1;
+							GBCL[i].GBC.ser_Going_Out = (uint8_t)(GBCL[i].GBC.ser_Data >> 7);
+							if (ping_byte == 0)
 							{
-								GBCL[0].GBC.ser_Clock = 1;
-								GBCL[0].GBC.ser_Going_Out = (uint8_t)(GBCL[0].GBC.ser_Data >> 7);
-								GBCL[0].GBC.ser_Coming_In = (uint8_t)((0xFE >> bit_count) & 1);
+								GBCL[i].GBC.ser_Coming_In = (uint8_t)((0xFE >> bit_count) & 1);
 							}
-
-							received_byte |= (uint8_t)(GBCL[0].GBC.ser_Going_Out << bit_count);
-						}
-						else if (ping_player == 2)
-						{
-							if ((GBCL[1].GBC.ser_Clk_Rate == -1) && Bit_Test(GBCL[1].GBC.ser_Control, 7))
+							else
 							{
-								GBCL[1].GBC.ser_Clock = 1;
-								GBCL[1].GBC.ser_Going_Out = (uint8_t)(GBCL[1].GBC.ser_Data >> 7);
-								GBCL[1].GBC.ser_Coming_In = (uint8_t)((0xFE >> bit_count) & 1);
+								GBCL[i].GBC.ser_Coming_In = (uint8_t)((status_byte[i] >> bit_count) & 1);
 							}
-
-							received_byte |= (uint8_t)(GBCL[1].GBC.ser_Going_Out << bit_count);
-						}
-						else if (ping_player == 3)
-						{
-							if ((GBCL[2].GBC.ser_Clk_Rate == -1) && Bit_Test(GBCL[2].GBC.ser_Control, 7))
-							{
-								GBCL[2].GBC.ser_Clock = 1;
-								GBCL[2].GBC.ser_Going_Out = (uint8_t)(GBCL[2].GBC.ser_Data >> 7);
-								GBCL[2].GBC.ser_Coming_In = (uint8_t)((0xFE >> bit_count) & 1);
-							}
-
-							received_byte |= (uint8_t)(GBCL[2].GBC.ser_Going_Out << bit_count);
-						}
-						else
-						{
-							if ((GBCL[3].GBC.ser_Clk_Rate == -1) && Bit_Test(GBCL[3].GBC.ser_Control, 7))
-							{
-								GBCL[3].GBC.ser_Clock = 1;
-								GBCL[3].GBC.ser_Going_Out = (uint8_t)(GBCL[3].GBC.ser_Data >> 7);
-								GBCL[3].GBC.ser_Coming_In = (uint8_t)((0xFE >> bit_count) & 1);
-							}
-
-							received_byte |= (uint8_t)(GBCL[3].GBC.ser_Going_Out << bit_count);
 						}
 
-						bit_count--;
-						x4_clock = 512;
+						received_byte[i * 4 + ping_byte] |= (uint8_t)(GBCL[i].GBC.ser_Going_Out << bit_count);
+					}
 
-						if (bit_count == -1)
+					bit_count--;
+
+					if (bit_count == -1)
+					{
+						bit_count = 7;
+
+						ping_byte++;
+
+						x4_clock = 0x1600 + 0x40;
+
+						if (ping_byte == 4)
 						{
-							// player one can start the transmission phase
-							if (ping_player == 1)
+							ping_byte = 0;
+
+							// update the status bytes depending on valid connections
+							for (int i = 0; i < 4; i++)
 							{
-								begin_transmitting_cnt = 0;
-								num_bytes_transmit = received_byte;
+								if ((received_byte[i * 4 + 1] == 0x88) && (received_byte[i * 4 + 2] == 0x88))
+								{
+									status_byte[0] |= (1 << (4 + i));
+									status_byte[1] |= (1 << (4 + i));
+									status_byte[2] |= (1 << (4 + i));
+									status_byte[3] |= (1 << (4 + i));
+
+									if (i == 0)
+									{
+										// take the transmission phase variables from player 1
+										transmit_speed = received_byte[3];
+										num_bytes_transmit = received_byte[0];
+									}
+								}
 							}
 
-							//Console.WriteLine(ping_player + " " + ping_byte + " " + status_byte + " " + received_byte);
+							// if at least 3 AA's sent, change to next phase
+							uint32_t AA_count = 0;
+							for (int i = 0; i < 4; i++)
+							{
+								if (received_byte[i] == 0xAA)
+								{
+									AA_count += 1;
+								}
+							}
 
-							Message_String = "Pinging: " + to_string(ping_player) + " " + to_string(ping_byte) + " " + to_string(status_byte) + " " + to_string(received_byte);
+							// if player 1 sent a sequence of AA's, then enter pre-transmission phase 
+							if (AA_count >= 3)
+							{
+								is_pinging = false;
+								pre_transmit = true;
+							}
+							else
+							{
+								// otherwise delay a bit to give consoles a chance to sync up and start a new sequence
+								// nothing to do
+							}
 
-							MessageCallback(Message_String.length());
+							x4_clock = 0xBF00 + 0x1000 * (transmit_speed & 0xF) + 0x40;
 
-							bit_count = 7;
-							received_byte = 0;
-
-							ping_byte++;
-							x4_clock = 64;
-							is_pinging = false;
+							// discard old bytes
+							for (int i = 0; i < 16; i++)
+							{
+								received_byte[i] = 0;
+							}
 						}
 					}
 					else
 					{
-						// the next 3 bytes are the status byte (which may be updated in between each transfer)
-						if (ping_player == 1)
-						{
-							if ((GBCL[0].GBC.ser_Clk_Rate == -1) && Bit_Test(GBCL[0].GBC.ser_Control, 7))
-							{
-								GBCL[0].GBC.ser_Clock = 1;
-								GBCL[0].GBC.ser_Going_Out = (uint8_t)(GBCL[0].GBC.ser_Data >> 7);
-								GBCL[0].GBC.ser_Coming_In = (uint8_t)((status_byte >> bit_count) & 1);
-							}
-
-							received_byte |= (uint8_t)(GBCL[0].GBC.ser_Going_Out << bit_count);
-						}
-						else if (ping_player == 2)
-						{
-							if ((GBCL[1].GBC.ser_Clk_Rate == -1) && Bit_Test(GBCL[1].GBC.ser_Control, 7))
-							{
-								GBCL[1].GBC.ser_Clock = 1;
-								GBCL[1].GBC.ser_Going_Out = (uint8_t)(GBCL[1].GBC.ser_Data >> 7);
-								GBCL[1].GBC.ser_Coming_In = (uint8_t)((status_byte >> bit_count) & 1);
-							}
-
-							received_byte |= (uint8_t)(GBCL[1].GBC.ser_Going_Out << bit_count);
-						}
-						else if (ping_player == 3)
-						{
-							if ((GBCL[2].GBC.ser_Clk_Rate == -1) && Bit_Test(GBCL[2].GBC.ser_Control, 7))
-							{
-								GBCL[2].GBC.ser_Clock = 1;
-								GBCL[2].GBC.ser_Going_Out = (uint8_t)(GBCL[2].GBC.ser_Data >> 7);
-								GBCL[2].GBC.ser_Coming_In = (uint8_t)((status_byte >> bit_count) & 1);
-							}
-
-							received_byte |= (uint8_t)(GBCL[2].GBC.ser_Going_Out << bit_count);
-						}
-						else
-						{
-							if ((GBCL[3].GBC.ser_Clk_Rate == -1) && Bit_Test(GBCL[3].GBC.ser_Control, 7))
-							{
-								GBCL[3].GBC.ser_Clock = 1;
-								GBCL[3].GBC.ser_Going_Out = (uint8_t)(GBCL[3].GBC.ser_Data >> 7);
-								GBCL[3].GBC.ser_Coming_In = (uint8_t)((status_byte >> bit_count) & 1);
-							}
-
-							received_byte |= (uint8_t)(GBCL[3].GBC.ser_Going_Out << bit_count);
-						}
-
-						bit_count--;
-						x4_clock = 512;
-
-						if (bit_count == -1)
-						{
-							is_pinging = false;
-							x4_clock = 64;
-
-							// player one can start the transmission phase
-							if ((received_byte == 0xAA) && (ping_player == 1))
-							{
-								begin_transmitting_cnt += 1;
-
-								if ((begin_transmitting_cnt >= 1) && (ping_byte == 3))
-								{
-									pre_transmit = true;
-									is_pinging = false;
-									ready_to_transmit = false;
-									transmit_byte = 0;
-									bit_count = 7;
-								}
-							}
-
-							if (((received_byte & 0x88) == 0x88) && (ping_byte <= 2))
-							{
-								status_byte |= (uint8_t)(1 << (3 + ping_player));
-							}
-
-							if ((ping_player == 1) && (ping_byte == 3) && !pre_transmit)
-							{
-								transmit_speed = received_byte;
-							}
-
-							//Console.WriteLine(ping_player + " " + ping_byte + " " + status_byte + " " + received_byte);
-
-							Message_String = "Pinging: " + to_string(ping_player) + " " + to_string(ping_byte) + " " + to_string(status_byte) + " " + to_string(received_byte);
-
-							MessageCallback(Message_String.length());
-
-							bit_count = 7;
-							received_byte = 0;
-
-							ping_byte++;
-
-							if (ping_byte == 4)
-							{
-								ping_byte = 0;
-								ping_player++;
-
-								if (ping_player == 5) { ping_player = 1; }
-
-								begin_transmitting_cnt = 0;
-
-								status_byte &= 0xF0;
-								status_byte |= (uint8_t)ping_player;
-
-								time_out_check = true;
-								x4_clock = 64;
-							}
-						}
+						x4_clock = 0x40;
 					}
 				}
 				else if (pre_transmit)
 				{
-					if (ready_to_transmit)
+					// send a sequence of 4 CC's signaling the start of transmission phase
+					for (int i = 0; i < 4; i++)
 					{
-						// send four byte of 0xCC to signal start of transmitting
-
-						// fill the buffer
-						GBCL[0].GBC.ser_Clock = 1;
-						GBCL[0].GBC.ser_Going_Out = (uint8_t)(GBCL[0].GBC.ser_Data >> 7);
-						GBCL[0].GBC.ser_Coming_In = (uint8_t)((0xCC >> bit_count) & 1);
-
-						if ((status_byte & 0x20) == 0x20)
+						if ((GBCL[i].GBC.ser_Clk_Rate == -1) && Bit_Test(GBCL[i].GBC.ser_Control, 7))
 						{
-							GBCL[1].GBC.ser_Clock = 1;
-							GBCL[1].GBC.ser_Going_Out = (uint8_t)(GBCL[1].GBC.ser_Data >> 7);
-							GBCL[1].GBC.ser_Coming_In = (uint8_t)((0xCC >> bit_count) & 1);
+							GBCL[i].GBC.ser_Clock = 1;
+							GBCL[i].GBC.ser_Going_Out = (uint8_t)(GBCL[i].GBC.ser_Data >> 7);
+							GBCL[i].GBC.ser_Coming_In = (uint8_t)((0xCC >> bit_count) & 1);
 						}
 
-						if ((status_byte & 0x40) == 0x40)
+						received_byte[i * 4 + ping_byte] |= (uint8_t)(GBCL[i].GBC.ser_Going_Out << bit_count);
+					}
+
+					bit_count--;
+
+					if (bit_count == -1)
+					{
+						bit_count = 7;
+
+						ping_byte++;
+
+						x4_clock = 0x1600 + 0x40;
+
+						if (ping_byte == 4)
 						{
-							GBCL[2].GBC.ser_Clock = 1;
-							GBCL[2].GBC.ser_Going_Out = (uint8_t)(GBCL[2].GBC.ser_Data >> 7);
-							GBCL[2].GBC.ser_Coming_In = (uint8_t)((0xCC >> bit_count) & 1);
-						}
+							ping_byte = 0;
 
-						if ((status_byte & 0x80) == 0x80)
-						{
-							GBCL[3].GBC.ser_Clock = 1;
-							GBCL[3].GBC.ser_Going_Out = (uint8_t)(GBCL[3].GBC.ser_Data >> 7);
-							GBCL[3].GBC.ser_Coming_In = (uint8_t)((0xCC >> bit_count) & 1);
-						}
+							// now go to transmit phase
+							pre_transmit = false;
+							is_transmitting = true;
+							buffering_bytes = true;
+							buffer_parity_send = 0;
+							buffer_parity_receive = 0x400;
 
-						bit_count--;
-						x4_clock = 512;
+							transmitting_cnt = 0;
 
-						if (bit_count == -1)
-						{
-							bit_count = 7;
-							x4_clock = 64;
-							ready_to_transmit = false;
-
-							transmit_byte++;
-
-							if (transmit_byte == 4)
-							{
-								pre_transmit = false;
-								is_transmitting = true;
-								transmit_byte = 0;
-								buffer_parity = false;
-
-								Message_String = "Starting new transfer";
-
-								MessageCallback(Message_String.length());
-							}
+							x4_clock = 0xBF00 + 0x1000 * (transmit_speed & 0xF) + 0x40;
 						}
 					}
 					else
 					{
-						if ((GBCL[0].GBC.ser_Clk_Rate == -1) && Bit_Test(GBCL[0].GBC.ser_Control, 7))
-						{
-							ready_to_transmit = true;
-
-							if ((status_byte & 0x20) == 0x20)
-							{
-								if (!((GBCL[1].GBC.ser_Clk_Rate == -1) && Bit_Test(GBCL[1].GBC.ser_Control, 7))) { ready_to_transmit = false; }
-							}
-							if ((status_byte & 0x40) == 0x40)
-							{
-								if (!((GBCL[2].GBC.ser_Clk_Rate == -1) && Bit_Test(GBCL[2].GBC.ser_Control, 7))) { ready_to_transmit = false; }
-							}
-							if ((status_byte & 0x80) == 0x80)
-							{
-								if (!((GBCL[3].GBC.ser_Clk_Rate == -1) && Bit_Test(GBCL[3].GBC.ser_Control, 7))) { ready_to_transmit = false; }
-							}
-						}
-
-						if (ready_to_transmit)
-						{
-							x4_clock = 512;
-						}
-						else
-						{
-							x4_clock = 64;
-						}
-					}
-				}
-				else
-				{
-					x4_clock = 64;
-
-					// wiat for a gameboy to request a ping. Timeout and go to the next one if nothing happening for some time.
-					if ((ping_player == 1) && ((GBCL[0].GBC.ser_Control & 0x81) == 0x80))
-					{
-						is_pinging = true;
-						x4_clock = 512;
-						time_out_check = false;
-					}
-					else if ((ping_player == 2) && ((GBCL[1].GBC.ser_Control & 0x81) == 0x80))
-					{
-						is_pinging = true;
-						x4_clock = 512;
-						time_out_check = false;
-					}
-					else if ((ping_player == 3) && ((GBCL[2].GBC.ser_Control & 0x81) == 0x80))
-					{
-						is_pinging = true;
-						x4_clock = 512;
-						time_out_check = false;
-					}
-					else if ((ping_player == 4) && ((GBCL[3].GBC.ser_Control & 0x81) == 0x80))
-					{
-						is_pinging = true;
-						x4_clock = 512;
-						time_out_check = false;
-					}
-
-					if (time_out_check)
-					{
-						ping_player++;
-
-						if (ping_player == 5) { ping_player = 1; }
-
-						status_byte &= 0xF0;
-						status_byte |= (uint8_t)ping_player;
-
-						x4_clock = 64;
+						x4_clock = 0x40;
 					}
 				}
 			}
@@ -1194,7 +662,19 @@ namespace GBCHawk
 				// 2 player linking
 				AB_Connected = link_status;
 
-				if (!AB_Connected) { do_Opp_Next = false; }
+				if (AB_Connected)
+				{
+					LP1 = 0;
+					LP2 = 1;
+
+					GBCL[LP1].GBC.ext_num = 1;
+					GBCL[LP2].GBC.ext_num = 2;
+				}
+				else
+				{
+					GBCL[0].GBC.ext_num = 0;
+					GBCL[1].GBC.ext_num = 0;
+				}
 			}
 			else if (link_type == 1)
 			{
@@ -1207,49 +687,112 @@ namespace GBCHawk
 				BD_Connected = false;
 				X4_Connected = false;
 
-				do_Opp_Next = false;
-				do_Opp_Next_2 = false;
-
 				is_pinging = false;
 				is_transmitting = false;
+
+				LP1 = LP2 = LP3 = LP4 = 0;
+
+				GBCL[0].GBC.ext_num = 0;
+				GBCL[1].GBC.ext_num = 0;
+				GBCL[2].GBC.ext_num = 0;
+				GBCL[3].GBC.ext_num = 0;
 			}
 			else if (link_type == 2)
 			{
 				// 3 player set AB
 				AB_Connected = true;
+
+				LP1 = 0;
+				LP2 = 1;
+
+				GBCL[LP1].GBC.ext_num = 1;
+				GBCL[LP2].GBC.ext_num = 2;
 			}
 			else if (link_type == 3)
 			{
 				// 3 player set BC
 				BC_Connected = true;
+
+				LP1 = 1;
+				LP2 = 2;
+
+				GBCL[LP1].GBC.ext_num = 1;
+				GBCL[LP2].GBC.ext_num = 2;
 			}
 			else if (link_type == 4)
 			{
 				// 3 player set AC
 				AC_Connected = true;
+
+				LP1 = 0;
+				LP2 = 2;
+
+				GBCL[LP1].GBC.ext_num = 1;
+				GBCL[LP2].GBC.ext_num = 2;
 			}
 			else if (link_type == 5)
 			{
 				// 4 player set AB, CD
 				AB_Connected = true;
 				CD_Connected = true;
+
+				LP1 = 0;
+				LP2 = 1;
+				LP3 = 2;
+				LP4 = 3;
+
+				GBCL[LP1].GBC.ext_num = 1;
+				GBCL[LP2].GBC.ext_num = 2;
+				GBCL[LP3].GBC.ext_num = 3;
+				GBCL[LP4].GBC.ext_num = 4;
 			}
 			else if (link_type == 6)
 			{
 				// 4 player set AC, BD
 				BD_Connected = true;
 				AC_Connected = true;
+
+				LP1 = 0;
+				LP2 = 2;
+				LP3 = 1;
+				LP4 = 3;
+
+				GBCL[LP1].GBC.ext_num = 1;
+				GBCL[LP2].GBC.ext_num = 2;
+				GBCL[LP3].GBC.ext_num = 3;
+				GBCL[LP4].GBC.ext_num = 4;
 			}
 			else if (link_type == 7)
 			{
 				// 4 player set AD, BC
 				AD_Connected = true;
 				BC_Connected = true;
+
+				LP1 = 0;
+				LP2 = 3;
+				LP3 = 1;
+				LP4 = 2;
+
+				GBCL[LP1].GBC.ext_num = 1;
+				GBCL[LP2].GBC.ext_num = 2;
+				GBCL[LP3].GBC.ext_num = 3;
+				GBCL[LP4].GBC.ext_num = 4;
 			}
 			else if (link_type == 8)
 			{
 				// 4 player set 4x
 				X4_Connected = true;
+				is_pinging = true;
+				is_transmitting = false;
+				pre_transmit = false;
+				x4_clock = 0x40;
+				bit_count = 7;
+				ping_byte = 0;
+
+				GBCL[LP1].GBC.ext_num = 1;
+				GBCL[LP2].GBC.ext_num = 2;
+				GBCL[LP3].GBC.ext_num = 3;
+				GBCL[LP4].GBC.ext_num = 4;
 			}
 		}
 
@@ -1258,11 +801,11 @@ namespace GBCHawk
 			if (num < Num_ROMs)
 			{
 				GBCL[num].GetVideo(dest);
-			}	
+			}
 		}
 
 		uint32_t GetAudio(int32_t* dest_L_0, int32_t* n_samp_L_0, int32_t* dest_R_0, int32_t* n_samp_R_0,
-						  int32_t* dest_L_1, int32_t* n_samp_L_1, int32_t* dest_R_1, int32_t* n_samp_R_1, bool* enables)
+			int32_t* dest_L_1, int32_t* n_samp_L_1, int32_t* dest_R_1, int32_t* n_samp_R_1, bool* enables)
 		{
 			uint32_t counts = 0;
 			uint32_t one_en = 5;
@@ -1280,14 +823,14 @@ namespace GBCHawk
 					{
 						two_en = (uint32_t)i;
 					}
-					
+
 					if (one_en == 5)
 					{
 						one_en = (uint32_t)i;
 					}
 				}
 			}
-			
+
 			if (counts == 1)
 			{
 				// only one system audio enables, send to both left and right channel
@@ -1305,7 +848,7 @@ namespace GBCHawk
 			return 0;
 		}
 
-	#pragma region State Save / Load
+#pragma region State Save / Load
 
 		void SaveState(uint8_t* saver)
 		{
@@ -1317,32 +860,33 @@ namespace GBCHawk
 			saver = bool_saver(BD_Connected, saver);
 			saver = bool_saver(X4_Connected, saver);
 
-			saver = bool_saver(do_Opp_Next, saver);
-			saver = bool_saver(do_Opp_Next_2, saver);
+			saver = byte_saver(LP1, saver);
+			saver = byte_saver(LP2, saver);
+			saver = byte_saver(LP3, saver);
+			saver = byte_saver(LP4, saver);
 
 			saver = bool_saver(is_pinging, saver);
 			saver = bool_saver(is_transmitting, saver);
-			saver = bool_saver(time_out_check, saver);
-			saver = bool_saver(ready_to_transmit, saver);
-			saver = bool_saver(buffer_parity, saver);
+			saver = bool_saver(buffering_bytes, saver);
 			saver = bool_saver(pre_transmit, saver);
 
-			saver = byte_saver(status_byte, saver);
-			saver = byte_saver(received_byte, saver);
 			saver = byte_saver(temp1_rec, saver);
 			saver = byte_saver(temp2_rec, saver);
 			saver = byte_saver(temp3_rec, saver);
 			saver = byte_saver(temp4_rec, saver);
 
 			saver = int_saver(x4_clock, saver);
-			saver = int_saver(ping_player, saver);
 			saver = int_saver(ping_byte, saver);
 			saver = int_saver(bit_count, saver);
-			saver = int_saver(begin_transmitting_cnt, saver);
+			saver = int_saver(transmitting_cnt, saver);
 			saver = int_saver(transmit_speed, saver);
 			saver = int_saver(num_bytes_transmit, saver);
 			saver = int_saver(transmit_byte, saver);
+			saver = int_saver(buffer_parity_send, saver);
+			saver = int_saver(buffer_parity_receive, saver);
 
+			saver = byte_array_saver(status_byte, saver, 4);
+			saver = byte_array_saver(received_byte, saver, 16);
 			saver = byte_array_saver(x4_buffer, saver, 0x800);
 
 			for (int i = 0; i < Num_ROMs; i++)
@@ -1361,32 +905,33 @@ namespace GBCHawk
 			loader = bool_loader(&BD_Connected, loader);
 			loader = bool_loader(&X4_Connected, loader);
 
-			loader = bool_loader(&do_Opp_Next, loader);
-			loader = bool_loader(&do_Opp_Next_2, loader);
+			loader = byte_loader(&LP1, loader);
+			loader = byte_loader(&LP2, loader);
+			loader = byte_loader(&LP3, loader);
+			loader = byte_loader(&LP4, loader);
 
 			loader = bool_loader(&is_pinging, loader);
 			loader = bool_loader(&is_transmitting, loader);
-			loader = bool_loader(&time_out_check, loader);
-			loader = bool_loader(&ready_to_transmit, loader);
-			loader = bool_loader(&buffer_parity, loader);
+			loader = bool_loader(&buffering_bytes, loader);
 			loader = bool_loader(&pre_transmit, loader);
 
-			loader = byte_loader(&status_byte, loader);
-			loader = byte_loader(&received_byte, loader);
 			loader = byte_loader(&temp1_rec, loader);
 			loader = byte_loader(&temp2_rec, loader);
 			loader = byte_loader(&temp3_rec, loader);
 			loader = byte_loader(&temp4_rec, loader);
 
 			loader = int_loader(&x4_clock, loader);
-			loader = int_loader(&ping_player, loader);
 			loader = int_loader(&ping_byte, loader);
 			loader = int_loader(&bit_count, loader);
-			loader = int_loader(&begin_transmitting_cnt, loader);
+			loader = int_loader(&transmitting_cnt, loader);
 			loader = int_loader(&transmit_speed, loader);
 			loader = int_loader(&num_bytes_transmit, loader);
 			loader = int_loader(&transmit_byte, loader);
+			loader = int_loader(&buffer_parity_send, loader);
+			loader = int_loader(&buffer_parity_receive, loader);
 
+			loader = byte_array_loader(status_byte, loader, 4);
+			loader = byte_array_loader(received_byte, loader, 16);
 			loader = byte_array_loader(x4_buffer, loader, 0x800);
 
 			for (int i = 0; i < Num_ROMs; i++)
@@ -1394,9 +939,6 @@ namespace GBCHawk
 				loader = GBCL[i].LoadState(loader);
 			}
 		}
-
-	#pragma endregion
-
 	#pragma region Memory Domain Functions
 
 		uint8_t GetSysBus(uint32_t addr, uint32_t console_num)
