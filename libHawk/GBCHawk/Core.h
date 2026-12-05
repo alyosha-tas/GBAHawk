@@ -480,7 +480,7 @@ namespace GBCHawk
 			{
 				std::memcpy(r, GBC.No_Reg, l);
 			}
-			else if (t == 6)
+			else if (t == 5)
 			{
 				// DMA info
 				std::memcpy(r, GBC.CPUDMAState().c_str(), l);

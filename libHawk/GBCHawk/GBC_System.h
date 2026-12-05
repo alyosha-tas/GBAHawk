@@ -3610,7 +3610,7 @@ namespace GBCHawk
 					{
 						if ((value & 0x01) == 0x01)
 						{
-							if ((value & 2) > 0)
+							if (((value & 2) > 0) && GBC_Compat)
 							{
 								ser_Clk_Rate = 16;
 								ser_Clock = 16 - (uint32_t)(tim_Divider_Reg % 8) - 1;
@@ -3655,7 +3655,14 @@ namespace GBCHawk
 						ser_Enable = false;
 					}
 
-					ser_Control = (uint8_t)(0x7C | (value & 0x83)); // extra CGB bit
+					if (GBC_Compat)
+					{
+						ser_Control = (uint8_t)(0x7C | (value & 0x83)); // extra CGB bit
+					}
+					else
+					{
+						ser_Control = (uint8_t)(0x7E | (value & 0x81)); // middle six bits 1
+					}
 
 					break;
 			}
