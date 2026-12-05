@@ -782,6 +782,7 @@ namespace GBHawk
 					if (!dma_Bus_Control) { dma_OAM_Access = true; }
 					dma_Clock = 8;
 					dma_Inc = 0;
+					if (TraceCallback) TraceCallback(5); // DMA
 					break;
 				case 0xFF47:
 				case 0xFF48:
@@ -2609,31 +2610,11 @@ namespace GBHawk
 		{
 			val_char_1 = replacer;
 
-			string reg_state = "CH:";
+			string reg_state = "SR:";
 
-			temp_reg = cpu_Regs[0];
-			sprintf_s(val_char_1, 9, "%08X", 0);
-			reg_state.append(val_char_1, 8);
-
-			reg_state.append(" SR:");
-			temp_reg = cpu_Regs[1];
-			sprintf_s(val_char_1, 9, "%08X", 0);
-			reg_state.append(val_char_1, 8);
-
-			reg_state.append(" DT:");
-			temp_reg = cpu_Regs[2];
-			sprintf_s(val_char_1, 9, "%08X", 0);
-			reg_state.append(val_char_1, 8);
-
-			reg_state.append(" CR:");
-			temp_reg = cpu_Regs[3];
-			sprintf_s(val_char_1, 9, "%08X", 0);
-			reg_state.append(val_char_1, 8);
-
-			reg_state.append(" CT:");
-			temp_reg = cpu_Regs[3];
-			sprintf_s(val_char_1, 9, "%08X", 0);
-			reg_state.append(val_char_1, 8);
+			temp_reg = dma_Addr;
+			sprintf_s(val_char_1, 3, "%02X", temp_reg);
+			reg_state.append(val_char_1, 2);
 
 			reg_state.append(" Cy:");
 			reg_state.append(val_char_1, sprintf_s(val_char_1, 17, "%16lld", Cycle_Count));

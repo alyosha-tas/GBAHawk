@@ -480,10 +480,15 @@ namespace GBCHawk
 			{
 				std::memcpy(r, GBC.No_Reg, l);
 			}
-			else
+			else if (t == 6)
 			{
 				// DMA info
 				std::memcpy(r, GBC.CPUDMAState().c_str(), l);
+			}
+			else
+			{
+				// HDMA info
+				std::memcpy(r, GBC.CPUHDMAState().c_str(), l);
 			}
 		}
 
@@ -510,9 +515,13 @@ namespace GBCHawk
 			{
 				std::memcpy(d, GBC.HALT_event, l);
 			}
-			else
+			else if (t== 5)
 			{
 				std::memcpy(d, GBC.DMA_event, l);
+			}
+			else if (t == 6)
+			{
+				std::memcpy(d, GBC.HDMA_event, l);
 			}
 		}
 

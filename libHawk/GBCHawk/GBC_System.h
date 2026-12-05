@@ -394,6 +394,8 @@ namespace GBCHawk
 				cpu_Instr_Type = OpT::WAIT;
 
 				cpu_Instr_Cycle_Hold = cpu_Instr_Cycle;
+
+				if (TraceCallback) TraceCallback(6); // HDMA
 			}
 			else
 			{
@@ -822,6 +824,7 @@ namespace GBCHawk
 					if (!dma_Bus_Control) { dma_OAM_Access = true; }
 					dma_Clock = 8;
 					dma_Inc = 0;
+					if (TraceCallback) TraceCallback(5); // DMA
 					break;
 				case 0xFF47:
 				case 0xFF48:
@@ -869,7 +872,7 @@ namespace GBCHawk
 					}
 					break;
 
-				// PPU Regs for GBCC
+				// PPU Regs for GBC
 				case 0xFF51:
 				case 0xFF52:
 				case 0xFF53:
@@ -2748,6 +2751,7 @@ namespace GBCHawk
 		const char* IRQ_event =  "              ====IRQ====                ";
 		const char* HALT_event = "              ====HALT====               ";
 		const char* DMA_event =  "              ====DMA====                ";
+		const char* HDMA_event = "              ====HDMA====               ";
 		const char* No_Reg = 
 			"                                                                                                      ";
 		const char* Reg_template = 
@@ -2768,31 +2772,47 @@ namespace GBCHawk
 		{
 			val_char_1 = replacer;
 
-			string reg_state = "CH:";
+			string reg_state = "SR:";
 
-			temp_reg = cpu_Regs[0];
-			sprintf_s(val_char_1, 9, "%08X", 0);
-			reg_state.append(val_char_1, 8);
+			temp_reg = dma_Addr;
+			sprintf_s(val_char_1, 3, "%02X", temp_reg);
+			reg_state.append(val_char_1, 2);
 
-			reg_state.append(" SR:");
-			temp_reg = cpu_Regs[1];
-			sprintf_s(val_char_1, 9, "%08X", 0);
-			reg_state.append(val_char_1, 8);
+			reg_state.append(" Cy:");
+			reg_state.append(val_char_1, sprintf_s(val_char_1, 17, "%16lld", Cycle_Count));
 
-			reg_state.append(" DT:");
-			temp_reg = cpu_Regs[2];
-			sprintf_s(val_char_1, 9, "%08X", 0);
-			reg_state.append(val_char_1, 8);
+			while (reg_state.length() < 103)
+			{
+				reg_state.append(" ");
+			}
 
-			reg_state.append(" CR:");
-			temp_reg = cpu_Regs[3];
-			sprintf_s(val_char_1, 9, "%08X", 0);
-			reg_state.append(val_char_1, 8);
+			return reg_state;
+		}
 
-			reg_state.append(" CT:");
-			temp_reg = cpu_Regs[3];
-			sprintf_s(val_char_1, 9, "%08X", 0);
-			reg_state.append(val_char_1, 8);
+		string CPUHDMAState()
+		{
+			val_char_1 = replacer;
+
+			string reg_state = "SRC:";
+
+			temp_reg = cur_DMA_src;
+			sprintf_s(val_char_1, 5, "%04X", temp_reg);
+			reg_state.append(val_char_1, 4);
+
+			reg_state.append(" DST:");
+			temp_reg = cur_DMA_dest;
+			sprintf_s(val_char_1, 5, "%04X", temp_reg);
+			reg_state.append(val_char_1, 4);
+
+			reg_state.append(" LNG:");
+			temp_reg = HDMA_length;
+			sprintf_s(val_char_1, 5, "%04X", temp_reg);
+			reg_state.append(val_char_1, 4);
+
+			reg_state.append(" MODE:");
+			temp_reg = HDMA_mode;
+			sprintf_s(val_char_1, 3, "%02X", temp_reg);
+			reg_state.append(val_char_1, 2);
 
 			reg_state.append(" Cy:");
 			reg_state.append(val_char_1, sprintf_s(val_char_1, 17, "%16lld", Cycle_Count));
@@ -3635,7 +3655,7 @@ namespace GBCHawk
 						ser_Enable = false;
 					}
 
-					ser_Control = (uint8_t)(0x7C | (value & 0x83)); // extra CGBC bit
+					ser_Control = (uint8_t)(0x7C | (value & 0x83)); // extra CGB bit
 
 					break;
 			}
@@ -3649,7 +3669,7 @@ namespace GBCHawk
 			{
 				ser_Clock--;
 
-				if ((ext_num != 0) && (ser_Clock == 1))
+				if ((ext_num != 0) && (ser_Clock == (Double_Speed ? 2: 1)))
 				{
 					ser_External_tick = true;
 				}
@@ -5772,6 +5792,8 @@ namespace GBCHawk
 
 							if (!LCDC_Bit(7)) { HDMA_run_once = true; }
 							else { HDMA_run_once = false; }
+
+							
 						}
 						else
 						{
@@ -5783,7 +5805,7 @@ namespace GBCHawk
 
 						if (!LCDC_Bit(7) && (cur_DMA_src >= 0x8000) && (cur_DMA_src < 0xA000))
 						{
-							// NOTE: GBCA SP apparently only has one glitched access, not sure what gameboy player is
+							// NOTE: GBA SP apparently only has one glitched access, not sure what gameboy player is
 							HDMA_VRAM_access_glitch = 2;
 						}
 						else

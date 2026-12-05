@@ -27,6 +27,10 @@
 	$0000-$00FF    Restart and Interrupt Vectors
 */
 
+// On GBC, there are 3 busses: RAM, ROM, VRAM
+// but the isolation isn't complete, and accessing the RAM produces glitchy behavior in some circumstances.
+// see bully.gb and ctf.gb
+
 namespace GBCHawk
 {
 	#pragma region Memory Map
@@ -37,69 +41,68 @@ namespace GBCHawk
 
 		if (dma_Bus_Control)
 		{
-			// some of gekkio's tests require these to be accessible during DMA
+
 			if (addr < 0x8000)
 			{
-				if (dma_Addr < 0x80)
+				if ((dma_Addr < 0x80) || ((dma_Addr >= 0xA0) && (dma_Addr < 0xC0)))
 				{
 					return dma_Byte;
 				}
 
-				bus_value = mapper_pntr->ReadMemoryLow(addr);
-				bus_access_time = Cycle_Count;
-				return bus_value;
+				// pass through
 			}
-
-			if (addr >= 0xA000 && addr < 0xC000)
+			else if (addr < 0xA000)
 			{
-				// on GBC only, cart is accessible during DMA
-				bus_value = mapper_pntr->ReadMemoryHigh(addr);
-				bus_access_time = Cycle_Count;
-				return bus_value;
-			}
-
-			if (addr >= 0xE000 && addr < 0xF000)
-			{
-				return RAM[addr - 0xE000];
-			}
-
-			if (addr >= 0xF000 && addr < 0xFE00)
-			{
-				//if (RAM_read[(RAM_Bank * 0x1000) + (addr - 0xF000)] == 0) { Console.WriteLine("RAM: " + addr + " " + cpu.TotalExecutedCycles); }
-				return RAM[(RAM_Bank * 0x1000) + (addr - 0xF000)];
-			}
-
-			if (addr >= 0xFE00 && addr < 0xFEA0)
-			{
-				if (dma_OAM_Access)
+				if ((dma_Addr >= 0x80) && (dma_Addr < 0xA0))
 				{
-					return OAM[addr - 0xFE00];
+					return dma_Byte;
 				}
-				else
-				{
-					return 0xFF;
-				}
-			}
 
-			if (addr >= 0xFF00 && addr < 0xFF80) // The game GOAL! Requires Hardware Regs to be accessible
+				// pass through
+			}
+			else if (addr < 0xC000)
 			{
-				return Read_Registers(addr);
-			}
+				if ((dma_Addr < 0x80) || ((dma_Addr >= 0xA0) && (dma_Addr < 0xC0)))
+				{
+					return dma_Byte;
+				}
 
-			if (addr >= 0xFF80)
+				// pass through
+			}
+			else if (addr < 0xFE00)
 			{
-				if (addr != 0xFFFF)
+				if (dma_Addr >= 0xC0)
 				{
-					//if (ZP_RAM_read[addr - 0xFF80] == 0) { Console.WriteLine("ZP: " + (addr - 0xFF80) + " " + cpu.TotalExecutedCycles); }
-					return ZP_RAM[addr - 0xFF80];
+					return dma_Byte;
 				}
-				else
+				else if ((dma_Addr < 0x80) || (dma_Addr >= 0xA0))
 				{
-					return Read_Registers(addr);
+					// glitchy address access
+					addr = ((dma_Addr << 8) & 0x1000) | (addr & 0xFFF) | 0xC000;
 				}
+
+				// pass through
+			}
+			else if (addr >= 0xFE00 && addr < 0xFF00)
+			{
+				// needs more testing
+				if (addr < 0xFEA0)
+				{
+					if (dma_OAM_Access)
+					{
+						return OAM[addr - 0xFE00];
+					}
+					else
+					{
+						return 0xFF;
+					}
+				}
+
+				return dma_Byte;
 			}
 
-			return dma_Byte;
+			// other addresses behave as normal, pass through
+			// The game GOAL! Requires Hardware Regs to be accessible
 		}
 
 		if (addr < 0x8000)
@@ -194,7 +197,6 @@ namespace GBCHawk
 		if (addr < 0xFE00)
 		{
 			addr = (uint16_t)(RAM_Bank * (addr & 0x1000) + (addr & 0xFFF));
-			//if (RAM_read[addr] == 0) { Console.WriteLine("RAM: " + addr + " " + cpu.TotalExecutedCycles); }
 			return RAM[addr];
 		}
 
@@ -253,47 +255,53 @@ namespace GBCHawk
 
 		if (dma_Bus_Control)
 		{
-			// some of gekkio's tests require this to be accessible during DMA
-			if (addr >= 0xA000 && addr < 0xC000)
+			if (addr < 0x8000)
 			{
-				// on GBC only, cart is accessible during DMA
-				bus_value = value;
-				bus_access_time = Cycle_Count;
-				mapper_pntr->WriteMemory(addr, value);
-			}
-
-			if (addr >= 0xE000 && addr < 0xF000)
-			{
-				//RAM_read[addr - 0xE000] = 1;
-				RAM[addr - 0xE000] = value;
-			}
-			else if (addr >= 0xF000 && addr < 0xFE00)
-			{
-				//RAM_read[RAM_Bank * 0x1000 + (addr - 0xF000)] = 1;
-				RAM[RAM_Bank * 0x1000 + (addr - 0xF000)] = value;
-			}
-			else if (addr >= 0xFE00 && addr < 0xFEA0 && dma_OAM_Access)
-			{
-				OAM[addr - 0xFE00] = value;
-			}
-			else if (addr >= 0xFF00 && addr < 0xFF80) // The game GOAL! Requires Hardware Regs to be accessible
-			{
-				Write_Registers(addr, value);
-			}
-			else if (addr >= 0xFF80)
-			{
-				if (addr != 0xFFFF)
+				if ((dma_Addr < 0x80) || ((dma_Addr >= 0xA0) && (dma_Addr < 0xC0)))
 				{
-					//ZP_RAM_read[addr - 0xFF80] = 1;
-					ZP_RAM[addr - 0xFF80] = value;
-				}
-				else
-				{
-					Write_Registers(addr, value);
+					// write blocked
+					return;
 				}
 			}
+			else if (addr < 0xA000)
+			{
+				if ((dma_Addr >= 0x80) && (dma_Addr < 0xA0))
+				{
+					// write blocked
+					return;
+				}
+			}
+			else if (addr < 0xC000)
+			{
+				if ((dma_Addr < 0x80) || ((dma_Addr >= 0xA0) && (dma_Addr < 0xC0)))
+				{
+					return;
+				}
 
-			return;
+				// pass through
+			}
+			else if (addr < 0xFE00)
+			{
+				if (dma_Addr >= 0xC0)
+				{
+					// write blocked
+					return;
+				}
+				else if ((dma_Addr < 0x80) || (dma_Addr >= 0xA0))
+				{
+					// glitchy address access
+					addr = ((dma_Addr << 8) & 0x1000) | (addr & 0xFFF) | 0xC000;
+				}
+			}
+			else if (addr >= 0xFE00 && addr < 0xFEA0)
+			{
+				if (dma_OAM_Access) { OAM[addr - 0xFE00] = value; }
+
+				return;
+			}
+
+			// other addresses behave as normal, pass through
+			// The game GOAL! Requires Hardware Regs to be accessible
 		}
 
 		// Writes are more likely from the top down
@@ -401,63 +409,67 @@ namespace GBCHawk
 	{
 		if (dma_Bus_Control)
 		{
-			// some of gekkio's tests require these to be accessible during DMA
 			if (addr < 0x8000)
 			{
-				if (dma_Addr < 0x80)
+				if ((dma_Addr < 0x80) || ((dma_Addr >= 0xA0) && (dma_Addr < 0xC0)))
 				{
 					return dma_Byte;
 				}
 
-				return mapper_pntr->PeekMemoryLow(addr);
+				// pass through
 			}
-
-			if ((addr >= 0xA000) && (addr < 0xC000))
+			else if (addr < 0xA000)
 			{
-				// on GBC only, cart is accessible during DMA
-				return mapper_pntr->PeekMemoryHigh(addr);
-			}
-
-			if (addr >= 0xE000 && addr < 0xF000)
-			{
-				return RAM[addr - 0xE000];
-			}
-
-			if (addr >= 0xF000 && addr < 0xFE00)
-			{
-				return RAM[(RAM_Bank * 0x1000) + (addr - 0xF000)];
-			}
-
-			if (addr >= 0xFE00 && addr < 0xFEA0)
-			{
-				if (dma_OAM_Access)
+				if ((dma_Addr >= 0x80) && (dma_Addr < 0xA0))
 				{
-					return OAM[addr - 0xFE00];
+					return dma_Byte;
 				}
-				else
-				{
-					return 0xFF;
-				}
-			}
 
-			if (addr >= 0xFF00 && addr < 0xFF80) // The game GOAL! Requires Hardware Regs to be accessible
+				// pass through
+			}
+			else if (addr < 0xC000)
 			{
-				return Read_Registers(addr);
-			}
+				if ((dma_Addr < 0x80) || ((dma_Addr >= 0xA0) && (dma_Addr < 0xC0)))
+				{
+					return dma_Byte;
+				}
 
-			if (addr >= 0xFF80)
+				// pass through
+			}
+			else if (addr < 0xFE00)
 			{
-				if (addr != 0xFFFF)
+				if (dma_Addr >= 0xC0)
 				{
-					return ZP_RAM[addr - 0xFF80];
+					return dma_Byte;
 				}
-				else
+				else if ((dma_Addr < 0x80) || (dma_Addr >= 0xA0))
 				{
-					return Read_Registers(addr);
+					// glitchy address access
+					addr = ((dma_Addr << 8) & 0x1000) | (addr & 0xFFF) | 0xC000;
 				}
+
+				// pass through
+			}
+			else if (addr >= 0xFE00 && addr < 0xFF00)
+			{
+				// needs more testing
+				if (addr < 0xFEA0)
+				{
+					if (dma_OAM_Access)
+					{
+						return OAM[addr - 0xFE00];
+					}
+					else
+					{
+						return 0xFF;
+					}
+				}
+
+				return dma_Byte;
 			}
 
-			return dma_Byte;
+			// other addresses behave as normal, pass through
+			// The game GOAL! Requires Hardware Regs to be accessible
 		}
 
 		if (addr < 0x8000)

@@ -27,6 +27,9 @@
 	$0000-$00FF    Restart and Interrupt Vectors
 */
 
+// on DMG, the only two busses are VRAM and RAM+ROM
+// see bully.gb and ctf.gb
+
 using namespace GB_Mappers;
 
 namespace GBHawk
@@ -39,31 +42,36 @@ namespace GBHawk
 
 		if (dma_Bus_Control)
 		{
-			// some of gekkio's tests require these to be accessible during DMA
 			if (addr < 0x8000)
 			{
-				if (dma_Addr < 0x80)
+				if ((dma_Addr < 0x80) || (dma_Addr >= 0xA0))
 				{
 					return dma_Byte;
 				}
 
-				bus_value = mapper_pntr->ReadMemoryLow(addr);
-				bus_access_time = Cycle_Count;
-				return bus_value;
+				// pass through
 			}
-
-			if (addr >= 0xE000 && addr < 0xF000)
+			else if (addr < 0xA000)
 			{
-				return RAM[addr - 0xE000];
+				if ((dma_Addr >= 0x80) && (dma_Addr < 0xA0))
+				{
+					return dma_Byte;
+				}
+
+				// pass through
 			}
-
-			if (addr >= 0xF000 && addr < 0xFE00)
+			else if (addr < 0xFE00)
 			{
-				return RAM[(RAM_Bank * 0x1000) + (addr - 0xF000)];
+				if ((dma_Addr < 0x80) || (dma_Addr >= 0xA0))
+				{
+					return dma_Byte;
+				}
+				
+				// pass through
 			}
-
-			if (addr >= 0xFE00 && addr < 0xFF00)
+			else if (addr >= 0xFE00 && addr < 0xFF00)
 			{
+				// needs more testing
 				Corrupt_Addr = addr;
 				if (Can_Corrupt_OAM) { Corrupt_OAM(false); }
 				
@@ -82,24 +90,8 @@ namespace GBHawk
 				return dma_Byte;
 			}
 
-			if (addr >= 0xFF00 && addr < 0xFF80) // The game GOAL! Requires Hardware Regs to be accessible
-			{
-				return Read_Registers(addr);
-			}
-
-			if (addr >= 0xFF80)
-			{
-				if (addr != 0xFFFF)
-				{
-					return ZP_RAM[addr - 0xFF80];
-				}
-				else
-				{
-					return Read_Registers(addr);
-				}
-			}
-
-			return dma_Byte;
+			// other addresses behave as normal, pass through
+			// The game GOAL! Requires Hardware Regs to be accessible
 		}
 
 		if (addr < 0x8000)
@@ -215,16 +207,29 @@ namespace GBHawk
 
 		if (dma_Bus_Control)
 		{
-			// some of gekkio's tests require this to be accessible during DMA
-			if (addr >= 0xE000 && addr < 0xF000)
+			if (addr < 0x8000)
 			{
-				//RAM_read[addr - 0xE000] = 1;
-				RAM[addr - 0xE000] = value;
+				if ((dma_Addr < 0x80) || (dma_Addr >= 0xA0))
+				{
+					// write blocked
+					return;
+				}
 			}
-			else if (addr >= 0xF000 && addr < 0xFE00)
+			else if (addr < 0xA000)
 			{
-				//RAM_read[RAM_Bank * 0x1000 + (addr - 0xF000)] = 1;
-				RAM[RAM_Bank * 0x1000 + (addr - 0xF000)] = value;
+				if ((dma_Addr >= 0x80) && (dma_Addr < 0xA0))
+				{
+					// write blocked
+					return;
+				}
+			}
+			else if (addr < 0xFE00)
+			{
+				if ((dma_Addr < 0x80) || (dma_Addr >= 0xA0))
+				{
+					// write blocked
+					return;
+				}
 			}
 			else if (addr >= 0xFE00 && addr < 0xFEA0)
 			{
@@ -232,30 +237,12 @@ namespace GBHawk
 				if (Can_Corrupt_OAM) { Corrupt_OAM(true); }
 				
 				if (dma_OAM_Access) { OAM[addr - 0xFE00] = value; }
-			}
-			else if (addr < 0xFF00)
-			{
-				Corrupt_Addr = addr;
-				if (Can_Corrupt_OAM) { Corrupt_OAM(true); }
-			}
-			else if (addr >= 0xFF00 && addr < 0xFF80) // The game GOAL! Requires Hardware Regs to be accessible
-			{
-				Write_Registers(addr, value);
-			}
-			else if (addr >= 0xFF80)
-			{
-				if (addr != 0xFFFF)
-				{
-					//ZP_RAM_read[addr - 0xFF80] = 1;
-					ZP_RAM[addr - 0xFF80] = value;
-				}
-				else
-				{
-					Write_Registers(addr, value);
-				}
+
+				return;
 			}
 
-			return;
+			// other addresses behave as normal, pass through
+			// The game GOAL! Requires Hardware Regs to be accessible
 		}
 
 		// Writes are more likely from the top down
@@ -339,57 +326,52 @@ namespace GBHawk
 	{
 		if (dma_Bus_Control)
 		{
-			// some of gekkio's tests require these to be accessible during DMA
 			if (addr < 0x8000)
 			{
-				if (dma_Addr < 0x80)
+				if ((dma_Addr < 0x80) || (dma_Addr >= 0xA0))
 				{
 					return dma_Byte;
 				}
 
-				return mapper_pntr->PeekMemoryLow(addr);
+				// pass through
 			}
-
-			if (addr >= 0xE000 && addr < 0xF000)
+			else if (addr < 0xA000)
 			{
-				return RAM[addr - 0xE000];
-			}
-
-			if (addr >= 0xF000 && addr < 0xFE00)
-			{
-				return RAM[(RAM_Bank * 0x1000) + (addr - 0xF000)];
-			}
-
-			if (addr >= 0xFE00 && addr < 0xFEA0)
-			{
-				if (dma_OAM_Access)
+				// these cases need more testing
+				if ((dma_Addr >= 0x80) && (dma_Addr < 0xA0))
 				{
-					return OAM[addr - 0xFE00];
+					return dma_Byte;
 				}
-				else
-				{
-					return 0xFF;
-				}
-			}
 
-			if (addr >= 0xFF00 && addr < 0xFF80) // The game GOAL! Requires Hardware Regs to be accessible
+				// pass through
+			}
+			else if (addr < 0xFE00)
 			{
-				return Read_Registers(addr);
-			}
+				if ((dma_Addr < 0x80) || (dma_Addr >= 0xA0))
+				{
+					return dma_Byte;
+				}
 
-			if (addr >= 0xFF80)
+				// pass through
+			}
+			else if (addr >= 0xFE00 && addr < 0xFF00)
 			{
-				if (addr != 0xFFFF)
+				if (addr < 0xFEA0)
 				{
-					return ZP_RAM[addr - 0xFF80];
+					if (dma_OAM_Access)
+					{
+						return OAM[addr - 0xFE00];
+					}
+					else
+					{
+						return 0xFF;
+					}
 				}
-				else
-				{
-					return Read_Registers(addr);
-				}
-			}
 
-			return dma_Byte;
+				return dma_Byte;
+			}
+			// other addresses behave as normal, pass through
+			// The game GOAL! Requires Hardware Regs to be accessible
 		}
 
 		if (addr < 0x8000)
