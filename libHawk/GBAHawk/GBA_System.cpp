@@ -3268,8 +3268,29 @@ namespace GBAHawk
 					// Invalidate instruction pipeline
 					if (cpu_Thumb_Mode)
 					{
-						cpu_Instr_Type = cpu_Prefetch_Pipeline_Refill_TMB;
-						cpu_Seq_Access = false;
+						if (cpu_Base_Reg_2 == 0xF)
+						{
+							cpu_Instr_Type = cpu_Prefetch_Pipeline_Refill_TMB;
+							cpu_Seq_Access = false;
+						}
+						else
+						{
+							// special case, don't invalidate instruction pipeline, run next instruction in ARM mode
+							// then switch to thumb mode
+							cpu_Regs[15] += 4;
+
+							cpu_Instr_ARM_2 = cpu_Instr_ARM_1;
+							cpu_Instr_ARM_1 = cpu_Instr_ARM_0;
+
+							cpu_Instr_TMB_2 = (uint16_t)cpu_Instr_ARM_1;
+
+							// Can we IRQ in this case?
+							cpu_Thumb_Mode = false;
+							cpu_Decode_ARM();
+
+							cpu_Decode_As_Thumb = true;
+							cpu_Seq_Access = true;
+						}
 					}
 					else
 					{

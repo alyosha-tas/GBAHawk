@@ -1229,6 +1229,7 @@ namespace GBAHawk
 		bool cpu_FlagI_Old;
 		bool cpu_LDM_Glitch_Mode;
 		bool cpu_LDM_Glitch_Store;
+		bool cpu_Decode_As_Thumb;
 
 		bool stopped;
 
@@ -3457,6 +3458,7 @@ namespace GBAHawk
 			saver = bool_saver(cpu_FlagI_Old, saver);
 			saver = bool_saver(cpu_LDM_Glitch_Mode, saver);
 			saver = bool_saver(cpu_LDM_Glitch_Store, saver);
+			saver = bool_saver(cpu_Decode_As_Thumb, saver);
 			
 			saver = bool_saver(stopped, saver);
 			saver = bool_saver(cpu_Trigger_Unhalt, saver);
@@ -3580,6 +3582,7 @@ namespace GBAHawk
 			loader = bool_loader(&cpu_FlagI_Old, loader);
 			loader = bool_loader(&cpu_LDM_Glitch_Mode, loader);
 			loader = bool_loader(&cpu_LDM_Glitch_Store, loader);
+			loader = bool_loader(&cpu_Decode_As_Thumb, loader);
 
 			loader = bool_loader(&stopped, loader);
 			loader = bool_loader(&cpu_Trigger_Unhalt, loader);

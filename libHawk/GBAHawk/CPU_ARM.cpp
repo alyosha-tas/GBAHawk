@@ -54,6 +54,8 @@ namespace GBAHawk
 
 		cpu_FlagI_Old = cpu_LDM_Glitch_Mode = cpu_LDM_Glitch_Store = false;
 
+		cpu_Decode_As_Thumb = false;
+
 		stopped = false;
 
 		cpu_Trigger_Unhalt = cpu_Trigger_Unhalt_2 = cpu_Trigger_Unhalt_3 = cpu_Trigger_Unhalt_4 = false;
@@ -61,6 +63,19 @@ namespace GBAHawk
 
 	void GBA_System::cpu_Decode_ARM()
 	{
+		if (cpu_Decode_As_Thumb)
+		{
+			cpu_Thumb_Mode = true;
+			
+			cpu_Decode_TMB();
+
+			cpu_Instr_TMB_1 = (uint16_t)cpu_Instr_ARM_1;
+			
+			cpu_Decode_As_Thumb = false;
+
+			return;
+		}
+		
 		if (TraceCallback) TraceCallback(0);
 
 		// local variables not stated (evaluated each time)
