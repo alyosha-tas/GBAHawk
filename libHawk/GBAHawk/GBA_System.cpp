@@ -3276,19 +3276,28 @@ namespace GBAHawk
 						else
 						{
 							// special case, don't invalidate instruction pipeline, run next instruction in ARM mode
-							// then switch to thumb mode
+							// then switch to thumb mode, (if this is our first round through)
 							cpu_Regs[15] += 4;
 
 							cpu_Instr_ARM_2 = cpu_Instr_ARM_1;
 							cpu_Instr_ARM_1 = cpu_Instr_ARM_0;
 
-							cpu_Instr_TMB_2 = (uint16_t)cpu_Instr_ARM_1;
+							if (!cpu_Decode_As_Thumb)
+							{
+								cpu_Instr_TMB_2 = (uint16_t)cpu_Instr_ARM_1;
 
-							// Can we IRQ in this case?
-							cpu_Thumb_Mode = false;
-							cpu_Decode_ARM();
+								// Can we IRQ in this case?
+								cpu_Thumb_Mode = false;
+								cpu_Decode_ARM();
 
-							cpu_Decode_As_Thumb = true;
+								cpu_Decode_As_Thumb = true;
+								
+							}
+							else
+							{
+								cpu_Decode_ARM();
+							}
+
 							cpu_Seq_Access = true;
 						}
 					}
@@ -3913,6 +3922,13 @@ namespace GBAHawk
 				if (cpu_Fetch_Cnt == 0)
 				{
 					if (TraceCallback) TraceCallback(3); // IRQ
+
+					// exit the Bx glitch state (TODO: check timing)
+					if (cpu_Decode_As_Thumb)
+					{
+						cpu_Thumb_Mode = true;
+						cpu_Decode_As_Thumb = false;
+					}
 
 					if (cpu_Thumb_Mode)
 					{
