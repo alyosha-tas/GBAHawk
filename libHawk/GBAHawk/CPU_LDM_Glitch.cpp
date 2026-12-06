@@ -14,6 +14,19 @@ namespace GBAHawk
 	// then the returned value will be the banked register and user mode register OR'd together
 	void GBA_System::cpu_LDM_Glitch_Decode_ARM()
 	{
+		if (cpu_Decode_As_Thumb)
+		{
+			cpu_Thumb_Mode = true;
+
+			cpu_Decode_TMB();
+
+			cpu_Instr_TMB_1 = (uint16_t)cpu_Instr_ARM_1;
+
+			cpu_Decode_As_Thumb = false;
+
+			return;
+		}
+		
 		if (TraceCallback) TraceCallback(0);
 
 		// local variables not stated (evaluated each time)
@@ -406,7 +419,7 @@ namespace GBAHawk
 						{
 							case 0x8:
 								// Gltiched version of MSR
-								cpu_Instr_Type = cpu_Internal_And_Prefetch_3_ARM;
+								cpu_Instr_Type = cpu_Internal_And_Prefetch_ARM;
 								cpu_Exec_ARM = cpu_ARM_MSR_LDM_Glitchy;
 								break;
 							case 0x9:
@@ -415,7 +428,7 @@ namespace GBAHawk
 								break;
 							case 0xA:
 								// Gltiched version of MSR
-								cpu_Instr_Type = cpu_Internal_And_Prefetch_3_ARM;
+								cpu_Instr_Type = cpu_Internal_And_Prefetch_ARM;
 								cpu_Exec_ARM = cpu_ARM_MSR_LDM_Glitchy;
 								break;
 							case 0xB:
@@ -1238,55 +1251,17 @@ namespace GBAHawk
 				}
 				break;
 
-			case cpu_ARM_MSR_LDM_Glitchy:
-				cpu_FlagI_Old = cpu_FlagIget();
-				
-				if ((cpu_Instr_ARM_2 & 0x10000) == 0x10000) { byte_mask |= 0x000000FF; }
-				if ((cpu_Instr_ARM_2 & 0x20000) == 0x20000) { byte_mask |= 0x0000FF00; }
-				if ((cpu_Instr_ARM_2 & 0x40000) == 0x40000) { byte_mask |= 0x00FF0000; }
-				if ((cpu_Instr_ARM_2 & 0x80000) == 0x80000) { byte_mask |= 0xFF000000; }
-
-				if ((cpu_Instr_ARM_2 & 0x400000) == 0x0)
+			case cpu_ARM_MSR_LDM_Glitchy:				
+				// without bit 21 set, behaves like a mov reg to reg with no other effects
+				// It can also be a branch
+				if (cpu_ALU_Reg_Dest == 0xF)
 				{
-					// user (unpriviliged)
-					if ((cpu_Regs[16] & 0x1F) == 0x10)
-					{
-						total_mask = byte_mask & cpu_User_Mask;
-					}
-					else
-					{
-						if ((cpu_ALU_Temp_Val & cpu_State_Mask) != 0)
-						{
-							// architecturally unpredictable, but on hardwarae has no ill effects (ex. feline.gba transparency when seen by lab rat.)
-							total_mask = byte_mask & (cpu_User_Mask | cpu_Priv_Mask);
-						}
-						else
-						{
-							total_mask = byte_mask & (cpu_User_Mask | cpu_Priv_Mask);
-						}
-					}
-
-					//upper bit of mode must always be set
-					cpu_ALU_Temp_Val |= 0x10;
-
-					cpu_Swap_Regs(((cpu_Regs[16] & ~total_mask) | (cpu_ALU_Temp_Val & total_mask)) & 0x1F, false, false);
-					cpu_Regs[16] = (cpu_Regs[16] & ~total_mask) | (cpu_ALU_Temp_Val & total_mask);
+					cpu_Instr_Type = cpu_Internal_And_Branch_1_ARM;
+					cpu_Temp_Reg = cpu_Regs[cpu_ALU_Reg_Src];
 				}
 				else
 				{
-					//upper bit of mode must always be set
-					cpu_ALU_Temp_Val |= 0x10;
-
-					// user and system have no SPSR to write to
-					if (((cpu_Regs[16] & 0x1F) == 0x10) || ((cpu_Regs[16] & 0x1F) == 0x1F))
-					{
-						// unpredictable
-					}
-					else
-					{
-						total_mask = byte_mask & (cpu_User_Mask | cpu_Priv_Mask | cpu_State_Mask);
-						cpu_Regs[17] = (cpu_Regs[17] & ~total_mask) | (cpu_ALU_Temp_Val & total_mask);
-					}
+					cpu_Regs[cpu_ALU_Reg_Dest] = cpu_Regs[cpu_ALU_Reg_Src];
 				}
 				break;
 
