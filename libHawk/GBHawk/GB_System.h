@@ -40,7 +40,7 @@ using namespace GB_Mappers;
 * intr_2_mode0_timing_sprites does not display anything as it keeps turning the screen off, check on hardware?
 */
 
-//Message_String = "Complete: " + to_string(ser_GBP_Transfer_Count) + " " + to_string(ser_Data_0 & 0xFF) + " " + to_string(CycleCount);
+//Message_String = "Complete: " + to_string(ser_GBP_Transfer_Count) + " " + to_string(ser_Data_0 & 0xFF) + " " + to_string(Cycle_Count);
 
 //MessageCallback(Message_String.length());
 
@@ -804,6 +804,10 @@ namespace GBHawk
 
 					// interrupt control register
 				case 0xFFFF:
+					Message_String = "FFFF: " + to_string(value) + " " + to_string(Cycle_Count);
+
+					MessageCallback(Message_String.length());
+					
 					REG_FFFF = value;
 
 					// check if enabling any of the bits triggered an IRQ
@@ -5195,6 +5199,8 @@ namespace GBHawk
 		bool window_latch;
 		bool was_pre_render;
 		bool In_Vblank; // writes to turn on mode 2 stat interrupts can trigger vbl stat at the start of vbl
+		bool pipeline_use_sprite;
+		bool pipeline_sprite_attr;
 
 		// register variables
 		uint8_t LCDC;
@@ -5346,7 +5352,9 @@ namespace GBHawk
 
 		void ppu_WriteReg(uint16_t addr, uint8_t  value)
 		{
-			//Console.WriteLine((addr - 0xFF40) + " " + value + " " + LY + " " + cycle + " " + LCDC_Bit(7));
+			Message_String = "PPU: " + to_string(addr - 0xFF40) + " " + to_string(value) + " " + to_string(LY) + " " + to_string(cycle);
+
+			MessageCallback(Message_String.length());
 			switch (addr)
 			{
 				case 0xFF40: // LCDC
@@ -5509,6 +5517,8 @@ namespace GBHawk
 			window_y_tile_inc = 0;
 
 			In_Vblank = true;
+			pipeline_use_sprite = false;
+			pipeline_sprite_attr = false;
 		}
 
 		void render(uint16_t render_cycle)
@@ -5546,20 +5556,8 @@ namespace GBHawk
 			}
 
 			// before anything else, we have to check if windowing is in effect
-			if (window_latch && !window_started && (LY >= window_y_latch) && (pixel_counter >= (window_x_latch - 7)) && (window_x_latch < 167))
+			if (window_latch && !window_started && window_start_check())
 			{
-				/*
-				Console.Write(LY);
-				Console.Write(" ");
-				Console.Write(cycle);
-				Console.Write(" ");
-				Console.Write(window_y_tile_inc);
-				Console.Write(" ");
-				Console.Write(window_x_latch);
-				Console.Write(" ");
-				Console.WriteLine(pixel_counter);
-				*/
-
 				if (window_x_latch == 0)
 				{
 					// if the window starts at zero, we still do the first access to the BG
@@ -5874,6 +5872,9 @@ namespace GBHawk
 					OAM_access_write = true;
 
 					read_case = 18;
+
+					// do the final pipeline cycle
+					pixel_pipeline();
 					break;
 
 				case 9:
@@ -5903,18 +5904,18 @@ namespace GBHawk
 					// start shifting data into the LCD
 					if (render_counter >= (render_offset + 8))
 					{
+						// pipeline delay for pixel color value (seems necessary for dycptest2)
+						if (pixel_counter > 0)
+						{
+							pixel_pipeline();
+						}
+												
 						pixel = Bit_Test(tile_data_latch[0], (7 - (render_counter % 8))) ? 1 : 0;
 						pixel |= Bit_Test(tile_data_latch[1], (7 - (render_counter % 8))) ? 2 : 0;
 
+						pipeline_use_sprite = false;
+
 						int ref_pixel = pixel;
-						if (LCDC_Bit(0))
-						{
-							pixel = (BGP >> (pixel * 2)) & 3;
-						}
-						else
-						{
-							pixel = BGP & 3;
-						}
 
 						// now we have the BG pixel, we next need the sprite pixel
 						if (!no_sprites)
@@ -5952,26 +5953,19 @@ namespace GBHawk
 
 								if (use_sprite)
 								{
-									if (Bit_Test(sprite_attr, 4))
-									{
-										pixel = (obj_pal_1 >> (s_pixel * 2)) & 3;
-									}
-									else
-									{
-										pixel = (obj_pal_0 >> (s_pixel * 2)) & 3;
-									}
+									pipeline_use_sprite = true;
+									pipeline_sprite_attr = Bit_Test(sprite_attr, 4);
+									pixel = s_pixel;
 								}
 							}
 						}
 
-						// based on sprite priority and pixel values, pick a final pixel color
-						Video_Buffer[LY * 160 + pixel_counter] = Color_Palette[pixel];
 						pixel_counter++;
 
 						if (pixel_counter == 160)
 						{
 							read_case = 8;
-							// hbl_countdown = 1;
+							//hbl_countdown = 1;
 
 							STAT &= 0xFC;
 							STAT |= 0x00;
@@ -6077,6 +6071,49 @@ namespace GBHawk
 						fetch_sprite = false;
 					}
 				}
+			}
+		}
+
+		void pixel_pipeline()
+		{
+			if (pipeline_use_sprite)
+			{
+				if (pipeline_sprite_attr)
+				{
+					pixel = (obj_pal_1 >> (pixel * 2)) & 3;
+				}
+				else
+				{
+					pixel = (obj_pal_0 >> (pixel * 2)) & 3;
+				}
+			}
+			else
+			{
+				if (LCDC_Bit(0))
+				{
+					pixel = (BGP >> (pixel * 2)) & 3;
+				}
+				else
+				{
+					pixel = BGP & 3;
+				}
+			}
+
+			// based on sprite priority and pixel values, pick a final pixel color
+			Video_Buffer[LY * 160 + pixel_counter - 1] = Color_Palette[pixel];
+		}
+
+		// NOTE: On Gameboy, WX=166 behaves in a glitchy way, effectively delaying the window one scanline
+		// see pan docs and hblank_timing_160_GS.gb
+		bool window_start_check()
+		{
+			if (window_x_latch != 166)
+			{
+				return (LY >= window_y_latch) && (pixel_counter >= (window_x_latch - 7)) && (window_x_latch < 167);
+			}
+			else
+			{
+				return (LY > window_y_latch) && (pixel_counter >= -7);
 			}
 		}
 
@@ -6298,6 +6335,8 @@ namespace GBHawk
 			saver = bool_saver(window_latch, saver);
 			saver = bool_saver(was_pre_render, saver);
 			saver = bool_saver(In_Vblank, saver); // writes to turn on mode 2 stat interrupts can trigger vbl stat at the start of vbl
+			saver = bool_saver(pipeline_use_sprite, saver);
+			saver = bool_saver(pipeline_sprite_attr, saver);
 
 			// register variables
 			saver = byte_saver(LCDC, saver);
@@ -6434,6 +6473,8 @@ namespace GBHawk
 			loader = bool_loader(&window_latch, loader);
 			loader = bool_loader(&was_pre_render, loader);
 			loader = bool_loader(&In_Vblank, loader); // writes to turn on mode 2 stat interrupts can trigger vbl stat at the start of vbl
+			loader = bool_loader(&pipeline_use_sprite, loader);
+			loader = bool_loader(&pipeline_sprite_attr, loader);
 
 			// register variables
 			loader = byte_loader(&LCDC, loader);

@@ -3177,16 +3177,121 @@ namespace GBAHawk
 				{
 					cpu_Instr_ARM_0 = Read_Memory_32(cpu_Regs[15]);
 
-					cpu_Regs[15] = cpu_Temp_Reg & 0xFFFFFFFE;
+					if (cpu_Base_Reg_2 == 0xF)
+					{
+						cpu_Regs[cpu_Base_Reg_2] = cpu_Temp_Reg & 0xFFFFFFFE;
+					}
+					else
+					{
+						cpu_Regs[cpu_Base_Reg_2] = cpu_Temp_Reg;
+					}
 
-					cpu_FlagTset((cpu_Temp_Reg & 1) == 1);
-					cpu_Thumb_Mode = cpu_FlagTget();
+					// MSR and Bx are mixed together and have glitchy behavior when their decodings don't match the data sheet
+					// Basically (Mask & 9) = 9 behaves normally for Bx
+					// but other combinations behave more like MSR
+					if ((cpu_Instr_ARM_2 & 0x90000) == 0x90000)
+					{
+						// SPSR / CPSR select bit (from MSR decoding) still has an effect
+						if ((cpu_Instr_ARM_2 & 0x400000) == 0)
+						{
+							cpu_FlagTset((cpu_Temp_Reg & 1) == 1);
+							cpu_Thumb_Mode = cpu_FlagTget();
+						}
+						else
+						{
+							// user and system have no SPSR to write to
+							if (((cpu_Regs[16] & 0x1F) == 0x10) || ((cpu_Regs[16] & 0x1F) == 0x1F))
+							{
+								// unpredictable
+							}
+							else
+							{
+								if ((cpu_Temp_Reg & 1) == 1)
+								{
+									cpu_Regs[17] |= 0x20;
+								}
+								else
+								{
+									cpu_Regs[17] &= 0xFFFFFFDF;
+								}
+							}
+						}
+					}
+					else
+					{					
+						if ((cpu_Instr_ARM_2 & 0x80000) == 0x80000)
+						{
+							// SPSR / CPSR select bit (from MSR decoding) still has an effect
+							if ((cpu_Instr_ARM_2 & 0x400000) == 0)
+							{
+								cpu_Regs[16] = (cpu_Regs[16] & 0xFFFFFFF) | (cpu_Temp_Reg & 0xF0000000);
+							}
+							else
+							{
+								// user and system have no SPSR to write to
+								if (((cpu_Regs[16] & 0x1F) == 0x10) || ((cpu_Regs[16] & 0x1F) == 0x1F))
+								{
+									// unpredictable
+								}
+								else
+								{
+									cpu_Regs[17] = (cpu_Regs[17] & 0xFFFFFFF) | (cpu_Temp_Reg & 0xF0000000);
+								}
+							}
+						}
+						else if ((cpu_Instr_ARM_2 & 0x10000) == 0x10000)
+						{
+							// SPSR / CPSR select bit (from MSR decoding) still has an effect
+							if ((cpu_Instr_ARM_2 & 0x400000) == 0)
+							{
+								cpu_Swap_Regs(((cpu_Temp_Reg & 0xF) | 0x10), false, false);
+								cpu_Regs[16] = (cpu_Regs[16] & 0xFFFFFF10) | (cpu_Temp_Reg & 0xEF);
+
+								// this can also effect thumb mode
+								cpu_Thumb_Mode = cpu_FlagTget();
+							}
+							else
+							{
+								// user and system have no SPSR to write to
+								if (((cpu_Regs[16] & 0x1F) == 0x10) || ((cpu_Regs[16] & 0x1F) == 0x1F))
+								{
+									// unpredictable
+								}
+								else
+								{
+									cpu_Regs[17] = (cpu_Regs[17] & 0xFFFFFF10) | (cpu_Temp_Reg & 0xEF);
+								}
+							}
+						}
+					}
 
 					// Invalidate instruction pipeline
-					if (cpu_Thumb_Mode) { cpu_Instr_Type = cpu_Prefetch_Pipeline_Refill_TMB; }
-					else { cpu_Instr_Type = cpu_Prefetch_Only_1_ARM; }
+					if (cpu_Thumb_Mode)
+					{
+						cpu_Instr_Type = cpu_Prefetch_Pipeline_Refill_TMB;
+						cpu_Seq_Access = false;
+					}
+					else
+					{
+						if (cpu_Base_Reg_2 == 0xF)
+						{
+							cpu_Instr_Type = cpu_Prefetch_Only_1_ARM;
+							cpu_Seq_Access = false;
+						}
+						else
+						{
+							cpu_Regs[15] += 4;
 
-					cpu_Seq_Access = false;
+							cpu_Instr_ARM_2 = cpu_Instr_ARM_1;
+							cpu_Instr_ARM_1 = cpu_Instr_ARM_0;
+
+							// Can we IRQ in this case?
+							if (cpu_IRQ_Input_Use && !cpu_FlagI_Old) { cpu_Instr_Type = cpu_Prefetch_IRQ; }
+							else { cpu_Decode_ARM(); }
+
+							cpu_Seq_Access = true;
+						}
+					}
 
 					cpu_Fetch_Cnt = 0;
 					cpu_Fetch_Wait = 0;

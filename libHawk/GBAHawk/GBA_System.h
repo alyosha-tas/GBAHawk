@@ -2094,22 +2094,22 @@ namespace GBAHawk
 		{
 			switch (cpu_Instr_ARM_2 & 0xF0000000)
 			{
-			case 0x00000000: return cpu_FlagZget();
-			case 0x10000000: return !cpu_FlagZget();
-			case 0x20000000: return cpu_FlagCget();
-			case 0x30000000: return !cpu_FlagCget();
-			case 0x40000000: return cpu_FlagNget();
-			case 0x50000000: return !cpu_FlagNget();
-			case 0x60000000: return cpu_FlagVget();
-			case 0x70000000: return !cpu_FlagVget();
-			case 0x80000000: return (cpu_FlagCget() && !cpu_FlagZget());
-			case 0x90000000: return (!cpu_FlagCget() || cpu_FlagZget());
-			case 0xA0000000: return (cpu_FlagNget() == cpu_FlagVget());
-			case 0xB0000000: return (cpu_FlagNget() != cpu_FlagVget());
-			case 0xC0000000: return (!cpu_FlagZget() && (cpu_FlagNget() == cpu_FlagVget()));
-			case 0xD0000000: return (cpu_FlagZget() || (cpu_FlagNget() != cpu_FlagVget()));
-			case 0xE0000000: return true;
-			case 0xF0000000: return false; // Architecturally invalid, but is just false
+				case 0x00000000: return cpu_FlagZget();
+				case 0x10000000: return !cpu_FlagZget();
+				case 0x20000000: return cpu_FlagCget();
+				case 0x30000000: return !cpu_FlagCget();
+				case 0x40000000: return cpu_FlagNget();
+				case 0x50000000: return !cpu_FlagNget();
+				case 0x60000000: return cpu_FlagVget();
+				case 0x70000000: return !cpu_FlagVget();
+				case 0x80000000: return (cpu_FlagCget() && !cpu_FlagZget());
+				case 0x90000000: return (!cpu_FlagCget() || cpu_FlagZget());
+				case 0xA0000000: return (cpu_FlagNget() == cpu_FlagVget());
+				case 0xB0000000: return (cpu_FlagNget() != cpu_FlagVget());
+				case 0xC0000000: return (!cpu_FlagZget() && (cpu_FlagNget() == cpu_FlagVget()));
+				case 0xD0000000: return (cpu_FlagZget() || (cpu_FlagNget() != cpu_FlagVget()));
+				case 0xE0000000: return true;
+				case 0xF0000000: return false; // Architecturally invalid, but is just false
 			}
 
 			return true;
@@ -2183,22 +2183,22 @@ namespace GBAHawk
 		{
 			switch (cpu_Instr_TMB_2 & 0xF00)
 			{
-			case 0x000: return cpu_FlagZget();
-			case 0x100: return !cpu_FlagZget();
-			case 0x200: return cpu_FlagCget();
-			case 0x300: return !cpu_FlagCget();
-			case 0x400: return cpu_FlagNget();
-			case 0x500: return !cpu_FlagNget();
-			case 0x600: return cpu_FlagVget();
-			case 0x700: return !cpu_FlagVget();
-			case 0x800: return (cpu_FlagCget() && !cpu_FlagZget());
-			case 0x900: return (!cpu_FlagCget() || cpu_FlagZget());
-			case 0xA00: return (cpu_FlagNget() == cpu_FlagVget());
-			case 0xB00: return (cpu_FlagNget() != cpu_FlagVget());
-			case 0xC00: return (!cpu_FlagZget() && (cpu_FlagNget() == cpu_FlagVget()));
-			case 0xD00: return (cpu_FlagZget() || (cpu_FlagNget() != cpu_FlagVget()));
-			case 0xE00: return true;
-			case 0xF00: return false; // Architecturally invalid, but is just false
+				case 0x000: return cpu_FlagZget();
+				case 0x100: return !cpu_FlagZget();
+				case 0x200: return cpu_FlagCget();
+				case 0x300: return !cpu_FlagCget();
+				case 0x400: return cpu_FlagNget();
+				case 0x500: return !cpu_FlagNget();
+				case 0x600: return cpu_FlagVget();
+				case 0x700: return !cpu_FlagVget();
+				case 0x800: return (cpu_FlagCget() && !cpu_FlagZget());
+				case 0x900: return (!cpu_FlagCget() || cpu_FlagZget());
+				case 0xA00: return (cpu_FlagNget() == cpu_FlagVget());
+				case 0xB00: return (cpu_FlagNget() != cpu_FlagVget());
+				case 0xC00: return (!cpu_FlagZget() && (cpu_FlagNget() == cpu_FlagVget()));
+				case 0xD00: return (cpu_FlagZget() || (cpu_FlagNget() != cpu_FlagVget()));
+				case 0xE00: return true;
+				case 0xF00: return false; // Architecturally invalid, but is just false
 			}
 
 			return true;
@@ -2660,29 +2660,41 @@ namespace GBAHawk
 							case 0x5: ret.append("ADC "); break;
 							case 0x6: ret.append("SBC "); break;
 							case 0x7: ret.append("RSC "); break;
-							case 0x8: sprintf_s(val_char_2, 40, "MRS R%02d, CPSR", ((cpu_Instr_ARM_2 >> 12) & 0xF)); return std::string(val_char_2);
+							case 0x8:			
 							case 0x9:
-								if ((cpu_Instr_ARM_2 & 0xFFF90) == 0xFFF10)
-								{
-									sprintf_s(val_char_2, 40, "Bx R%02d", (cpu_Instr_ARM_2 & 0xF));
-									return std::string(val_char_2);
-								}
-								else
-								{
-									sprintf_s(val_char_2, 40, "MSR CPSR, mask:%02d, ", ((cpu_Instr_ARM_2 >> 16) & 0xF));
-									ret.append(std::string(val_char_2)); break;
-								}
-							case 0xA: sprintf_s(val_char_2, 40, "MRS R%02d, SPSR", ((cpu_Instr_ARM_2 >> 12) & 0xF)); return std::string(val_char_2);
+							case 0xA:
 							case 0xB:
-								if ((cpu_Instr_ARM_2 & 0xFFF90) == 0xFFF10)
+								if ((cpu_Instr_ARM_2 & 0x10) == 0x10)
 								{
 									sprintf_s(val_char_2, 40, "Bx R%02d", (cpu_Instr_ARM_2 & 0xF));
 									return std::string(val_char_2);
 								}
+
+								if (((cpu_Instr_ARM_2 >> 21) & 1) == 1)
+								{
+									if (((cpu_Instr_ARM_2 >> 22) & 1) == 1)
+									{
+										sprintf_s(val_char_2, 40, "MSR SPSR, mask:%02d, ", ((cpu_Instr_ARM_2 >> 16) & 0xF));
+										ret.append(std::string(val_char_2));
+									}
+									else
+									{
+										sprintf_s(val_char_2, 40, "MSR CPSR, mask:%02d, ", ((cpu_Instr_ARM_2 >> 16) & 0xF));
+										ret.append(std::string(val_char_2));
+									}
+								}
 								else
 								{
-									sprintf_s(val_char_2, 40, "MSR SPSR, mask:%02d, ", ((cpu_Instr_ARM_2 >> 16) & 0xF));
-									ret.append(std::string(val_char_2));
+									if (((cpu_Instr_ARM_2 >> 22) & 1) == 1)
+									{
+										sprintf_s(val_char_2, 40, "MRS R%02d, SPSR", ((cpu_Instr_ARM_2 >> 12) & 0xF));
+										return std::string(val_char_2);
+									}
+									else
+									{
+										sprintf_s(val_char_2, 40, "MRS R%02d, CPSR", ((cpu_Instr_ARM_2 >> 12) & 0xF));
+										return std::string(val_char_2);
+									}
 								}
 								break;
 							case 0xC: ret.append("ORR "); break;

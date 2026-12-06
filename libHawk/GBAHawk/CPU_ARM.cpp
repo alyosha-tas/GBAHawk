@@ -346,52 +346,33 @@ namespace GBAHawk
 						// overwrite certain instructions
 						if (!cpu_ALU_S_Bit)
 						{
-							switch ((cpu_Instr_ARM_2 >> 21) & 0xF)
+							if (((cpu_Instr_ARM_2 >> 21) & 0xC) == 8)
 							{
-								case 0x8:
+								// Bit 4 always chooses Bx
+								if ((cpu_Instr_ARM_2 & 0x10) == 0x10)
+								{
+									// Branch and exchange
+									cpu_Instr_Type = cpu_Prefetch_And_Branch_Ex_ARM;
+
+									cpu_Base_Reg = (uint32_t)(cpu_Instr_ARM_2 & 0xF);
+
+									cpu_Base_Reg_2 = (uint32_t)((cpu_Instr_ARM_2 >> 12) & 0xF);
+
+									cpu_Temp_Reg = cpu_Regs[cpu_Base_Reg];
+
+									return; // avoid jumping to ALU code
+								}
+
+								if (((cpu_Instr_ARM_2 >> 21) & 1) == 1)
+								{
+									cpu_Instr_Type = cpu_Internal_And_Prefetch_3_ARM;
+									cpu_Exec_ARM = cpu_ARM_MSR;
+								}
+								else
+								{
 									cpu_Instr_Type = cpu_Internal_And_Prefetch_ARM;
 									cpu_Exec_ARM = cpu_ARM_MRS;
-									break;
-								case 0x9:
-									if ((cpu_Instr_ARM_2 & 0xFFF90) == 0xFFF10)
-									{
-										// Branch and exchange
-										cpu_Instr_Type = cpu_Prefetch_And_Branch_Ex_ARM;
-
-										cpu_Base_Reg = (uint32_t)(cpu_Instr_ARM_2 & 0xF);
-
-										cpu_Temp_Reg = cpu_Regs[cpu_Base_Reg];
-
-										return; // avoid jumpoing to ALU code
-									}
-									else
-									{
-										cpu_Instr_Type = cpu_Internal_And_Prefetch_3_ARM;
-										cpu_Exec_ARM = cpu_ARM_MSR;
-									}
-									break;
-								case 0xA:
-									cpu_Instr_Type = cpu_Internal_And_Prefetch_ARM;
-									cpu_Exec_ARM = cpu_ARM_MRS;
-									break;
-								case 0xB:
-									if ((cpu_Instr_ARM_2 & 0xFFF90) == 0xFFF10)
-									{
-										// Branch and exchange
-										cpu_Instr_Type = cpu_Prefetch_And_Branch_Ex_ARM;
-
-										cpu_Base_Reg = (uint32_t)(cpu_Instr_ARM_2 & 0xF);
-
-										cpu_Temp_Reg = cpu_Regs[cpu_Base_Reg];
-
-										return; // avoid jumpoing to ALU code
-									}
-									else
-									{
-										cpu_Instr_Type = cpu_Internal_And_Prefetch_3_ARM;
-										cpu_Exec_ARM = cpu_ARM_MSR;
-									}
-									break;
+								}
 							}
 						}
 
