@@ -2282,7 +2282,7 @@ namespace GBAHawk
 			cpu_Restore_IRQ_Clock = false;
 		}
 
-		if (!cpu_No_IRQ_Clock || ((cpu_Instr_Type == cpu_Pause_For_DMA) && (dma_Held_CPU_Instr >= 42)))
+		if (!cpu_No_IRQ_Clock || ((cpu_Instr_Type == cpu_Pause_For_DMA) && (dma_Held_CPU_Instr >= 62)))
 		{
 			cpu_IRQ_Input = cpu_Next_IRQ_Input;
 			cpu_Next_IRQ_Input = cpu_Next_IRQ_Input_2;
@@ -3282,21 +3282,15 @@ namespace GBAHawk
 							cpu_Instr_ARM_2 = cpu_Instr_ARM_1;
 							cpu_Instr_ARM_1 = cpu_Instr_ARM_0;
 
-							if (!cpu_Decode_As_Thumb)
-							{
-								cpu_Instr_TMB_2 = (uint16_t)cpu_Instr_ARM_1;
+							cpu_Instr_TMB_1 = (uint16_t)cpu_Instr_ARM_1;
 
-								// Can we IRQ in this case?
-								cpu_Thumb_Mode = false;
-								cpu_Decode_ARM();
+							// Can we IRQ in this case?
+							cpu_Thumb_Mode = false;
+							cpu_Decode_ARM();
+							cpu_Thumb_Mode = true;
 
-								cpu_Decode_As_Thumb = true;
-								
-							}
-							else
-							{
-								cpu_Decode_ARM();
-							}
+							// adjust to get sent to special case instructions
+							cpu_Instr_Type += 20;
 
 							cpu_Seq_Access = true;
 						}
@@ -3326,6 +3320,27 @@ namespace GBAHawk
 					cpu_Fetch_Cnt = 0;
 					cpu_Fetch_Wait = 0;
 				}
+				break;
+
+			// All of the special Bx to thumb with no pipeline flush cases go here
+			case cpu_Internal_And_Prefetch_ARM_Spec_Bx:
+			case cpu_Internal_And_Prefetch_2_ARM_Spec_Bx:
+			case cpu_Internal_And_Prefetch_3_ARM_Spec_Bx:
+			case cpu_Internal_And_Branch_1_ARM_Spec_Bx:
+			case cpu_Internal_And_Branch_2_ARM_Spec_Bx:
+			case cpu_Internal_And_Branch_3_ARM_Spec_Bx:
+			case cpu_Prefetch_Only_1_ARM_Spec_Bx:
+			case cpu_Prefetch_And_Load_Store_ARM_Spec_Bx:
+			case cpu_Load_Store_Word_ARM_Spec_Bx:
+			case cpu_Load_Store_Half_ARM_Spec_Bx:
+			case cpu_Load_Store_Byte_ARM_Spec_Bx:
+			case cpu_Multi_Load_Store_ARM_Spec_Bx:
+			case cpu_Load_Store_CPR_ARM_Spec_Bx:
+			case cpu_Multiply_ARM_Spec_Bx:
+			case cpu_Prefetch_Swap_ARM_Spec_Bx:
+			case cpu_Swap_ARM_Spec_Bx:
+			case cpu_Prefetch_And_Branch_Ex_ARM_Spec_Bx:
+				cpu_ARM_Spec_Bx();
 				break;
 
 			case cpu_Internal_And_Prefetch_TMB:
@@ -3923,13 +3938,6 @@ namespace GBAHawk
 				{
 					if (TraceCallback) TraceCallback(3); // IRQ
 
-					// exit the Bx glitch state (TODO: check timing)
-					if (cpu_Decode_As_Thumb)
-					{
-						cpu_Thumb_Mode = true;
-						cpu_Decode_As_Thumb = false;
-					}
-
 					if (cpu_Thumb_Mode)
 					{
 						cpu_Fetch_Wait = Wait_State_Access_16_Instr(cpu_Regs[15], cpu_Seq_Access);
@@ -4050,6 +4058,57 @@ namespace GBAHawk
 				}
 				break;
 
+				// TODO: check how this works
+			case cpu_Internal_And_Branch_4_ARM_Spec_Bx:
+				// This code path comes from an ALU instruction in ARM mode using R15 as the destination register
+				// and is the second half of the (implied) branch. No memory access, and no possible cycle save due to branch
+				cpu_Regs[15] = cpu_Regs[18];
+
+				cpu_IRQ_Input_Use = cpu_IRQ_Input;
+
+				cpu_FlagI_Old = cpu_FlagIget();
+
+				// if S bit set in the instruction (can only happen in ARM mode) copy SPSR to CPSR
+				if (cpu_ALU_S_Bit)
+				{
+					if (((cpu_Regs[16] & 0x1F) == 0x10) || ((cpu_Regs[16] & 0x1F) == 0x1F))
+					{
+						//Console.WriteLine("using reg swap on bad mode");
+					}
+					else
+					{
+						//upper bit of mode must always be set
+						cpu_Swap_Regs((cpu_Regs[17] & 0x1F) | 0x10, false, true);
+					}
+
+					if (cpu_FlagTget()) { cpu_Thumb_Mode = true; }
+					else { cpu_Thumb_Mode = false; cpu_Clear_Pipeline = true; }
+
+					cpu_ALU_S_Bit = false;
+				}
+
+				// Invalidate instruction pipeline if necessary
+				if (cpu_Clear_Pipeline)
+				{
+					if (cpu_Thumb_Mode) { cpu_Instr_Type = cpu_Prefetch_Pipeline_Refill_TMB; }
+					else { cpu_Instr_Type = cpu_Prefetch_Only_1_ARM; }
+					cpu_Seq_Access = false;
+				}
+				else
+				{
+					cpu_Regs[15] += 2;
+
+					cpu_Instr_TMB_2 = cpu_Instr_TMB_1;
+					cpu_Instr_TMB_1 = cpu_Instr_TMB_0;
+
+					if (cpu_IRQ_Input_Use && !cpu_FlagI_Old) { cpu_Instr_Type = cpu_Prefetch_IRQ; }
+					else { cpu_Decode_TMB(); }
+
+					// instructions with internal cycles revert to non-sequential accesses 
+					cpu_Seq_Access = false;
+				}
+				break;
+
 			case cpu_Internal_Can_Save_ARM:
 				// Last Internal cycle of an instruction, note that the actual operation was already completed
 				// This cycle is interruptable
@@ -4148,7 +4207,7 @@ namespace GBAHawk
 
 				// Check timing?
 			case cpu_Pause_For_DMA:
-				if (dma_Held_CPU_Instr >= 42)
+				if (dma_Held_CPU_Instr >= 62)
 				{
 					switch (dma_Held_CPU_Instr)
 					{
@@ -4196,6 +4255,57 @@ namespace GBAHawk
 
 								if (cpu_IRQ_Input_Use && !cpu_FlagI_Old) { cpu_Instr_Type = cpu_Prefetch_IRQ; }
 								else { cpu_Decode_ARM(); }
+
+								// instructions with internal cycles revert to non-sequential accesses 
+								cpu_Seq_Access = false;
+							}
+							break;
+
+						// TODO: check how this works
+						case cpu_Internal_And_Branch_4_ARM_Spec_Bx:
+							// This code path comes from an ALU instruction in ARM mode using R15 as the destination register
+							// and is the second half of the (implied) branch. No memory access, and no possible cycle save due to branch
+							cpu_Regs[15] = cpu_Regs[18];
+
+							cpu_IRQ_Input_Use = cpu_IRQ_Input;
+
+							cpu_FlagI_Old = cpu_FlagIget();
+
+							// if S bit set in the instruction (can only happen in ARM mode) copy SPSR to CPSR
+							if (cpu_ALU_S_Bit)
+							{
+								if (((cpu_Regs[16] & 0x1F) == 0x10) || ((cpu_Regs[16] & 0x1F) == 0x1F))
+								{
+									//Console.WriteLine("using reg swap on bad mode");
+								}
+								else
+								{
+									//upper bit of mode must always be set
+									cpu_Swap_Regs((cpu_Regs[17] & 0x1F) | 0x10, false, true);
+								}
+
+								if (cpu_FlagTget()) { cpu_Thumb_Mode = true; }
+								else { cpu_Thumb_Mode = false; cpu_Clear_Pipeline = true; }
+
+								cpu_ALU_S_Bit = false;
+							}
+
+							// Invalidate instruction pipeline if necessary
+							if (cpu_Clear_Pipeline)
+							{
+								if (cpu_Thumb_Mode) { cpu_Instr_Type = cpu_Prefetch_Pipeline_Refill_TMB; }
+								else { cpu_Instr_Type = cpu_Prefetch_Only_1_ARM; }
+								cpu_Seq_Access = false;
+							}
+							else
+							{
+								cpu_Regs[15] += 2;
+
+								cpu_Instr_TMB_2 = cpu_Instr_TMB_1;
+								cpu_Instr_TMB_1 = cpu_Instr_TMB_0;
+
+								if (cpu_IRQ_Input_Use && !cpu_FlagI_Old) { cpu_Instr_Type = cpu_Prefetch_IRQ; }
+								else { cpu_Decode_TMB(); }
 
 								// instructions with internal cycles revert to non-sequential accesses 
 								cpu_Seq_Access = false;

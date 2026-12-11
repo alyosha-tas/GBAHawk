@@ -1229,7 +1229,6 @@ namespace GBAHawk
 		bool cpu_FlagI_Old;
 		bool cpu_LDM_Glitch_Mode;
 		bool cpu_LDM_Glitch_Store;
-		bool cpu_Decode_As_Thumb;
 
 		bool stopped;
 
@@ -1711,32 +1710,53 @@ namespace GBAHawk
 		const static uint16_t cpu_Swap_ARM = 15;
 		const static uint16_t cpu_Prefetch_And_Branch_Ex_ARM = 16;
 
-		const static uint16_t cpu_Internal_And_Prefetch_TMB = 20;
-		const static uint16_t cpu_Prefetch_Ex_TMB = 21;
-		const static uint16_t cpu_Internal_And_Branch_1_TMB = 22;
-		const static uint16_t cpu_Prefetch_Pipeline_Refill_TMB = 23;
-		const static uint16_t cpu_Prefetch_And_Load_Store_TMB = 24;
-		const static uint16_t cpu_Load_Store_Word_TMB = 25;
-		const static uint16_t cpu_Load_Store_Half_TMB = 26;
-		const static uint16_t cpu_Load_Store_Byte_TMB = 27;
-		const static uint16_t cpu_Multi_Load_Store_TMB = 28;
-		const static uint16_t cpu_Multiply_TMB = 29;
-		const static uint16_t cpu_Prefetch_And_Branch_Ex_TMB = 30;
+		// edge cases where Bx changed to thumb mode without a pipeline flush
+		const static uint16_t cpu_Internal_And_Prefetch_ARM_Spec_Bx = 20;
+		const static uint16_t cpu_Internal_And_Prefetch_2_ARM_Spec_Bx = 21;
+		const static uint16_t cpu_Internal_And_Prefetch_3_ARM_Spec_Bx = 22;
+		const static uint16_t cpu_Internal_And_Branch_1_ARM_Spec_Bx = 23;
+		const static uint16_t cpu_Internal_And_Branch_2_ARM_Spec_Bx = 24;
+		const static uint16_t cpu_Internal_And_Branch_3_ARM_Spec_Bx = 25;
+		const static uint16_t cpu_Prefetch_Only_1_ARM_Spec_Bx = 26;
+		const static uint16_t cpu_Prefetch_And_Load_Store_ARM_Spec_Bx = 27;
+		const static uint16_t cpu_Load_Store_Word_ARM_Spec_Bx = 28;
+		const static uint16_t cpu_Load_Store_Half_ARM_Spec_Bx = 29;
+		const static uint16_t cpu_Load_Store_Byte_ARM_Spec_Bx = 30;
+		const static uint16_t cpu_Multi_Load_Store_ARM_Spec_Bx = 31;
+		const static uint16_t cpu_Load_Store_CPR_ARM_Spec_Bx = 32;
+		const static uint16_t cpu_Multiply_ARM_Spec_Bx = 33;
+		const static uint16_t cpu_Prefetch_Swap_ARM_Spec_Bx = 34;
+		const static uint16_t cpu_Swap_ARM_Spec_Bx = 35;
+		const static uint16_t cpu_Prefetch_And_Branch_Ex_ARM_Spec_Bx = 36;
+
+
+		const static uint16_t cpu_Internal_And_Prefetch_TMB = 40;
+		const static uint16_t cpu_Prefetch_Ex_TMB = 41;
+		const static uint16_t cpu_Internal_And_Branch_1_TMB = 42;
+		const static uint16_t cpu_Prefetch_Pipeline_Refill_TMB = 43;
+		const static uint16_t cpu_Prefetch_And_Load_Store_TMB = 44;
+		const static uint16_t cpu_Load_Store_Word_TMB = 45;
+		const static uint16_t cpu_Load_Store_Half_TMB = 46;
+		const static uint16_t cpu_Load_Store_Byte_TMB = 47;
+		const static uint16_t cpu_Multi_Load_Store_TMB = 48;
+		const static uint16_t cpu_Multiply_TMB = 49;
+		const static uint16_t cpu_Prefetch_And_Branch_Ex_TMB = 50;
 
 		// SWI and undefined opcode cycles, same for both Thumb and ARM
-		const static uint16_t cpu_Prefetch_And_SWI_Undef = 38;
-		const static uint16_t cpu_Prefetch_IRQ = 39;
-		const static uint16_t cpu_Internal_Reset_1 = 40;
-		const static uint16_t cpu_Internal_Reset_2 = 41;
+		const static uint16_t cpu_Prefetch_And_SWI_Undef = 58;
+		const static uint16_t cpu_Prefetch_IRQ = 59;
+		const static uint16_t cpu_Internal_Reset_1 = 60;
+		const static uint16_t cpu_Internal_Reset_2 = 61;
 
 		// These operations are all internal cycles, they can take place whilea DMA is occuring
-		const static uint16_t cpu_Internal_And_Branch_4_ARM = 42;
-		const static uint16_t cpu_Internal_Can_Save_ARM = 43;
-		const static uint16_t cpu_Internal_Can_Save_TMB = 44;
-		const static uint16_t cpu_Internal_Halted = 45;
-		const static uint16_t cpu_Multiply_Cycles = 46;
-		const static uint16_t cpu_Pause_For_DMA = 47;
-		const static uint16_t cpu_JAM = 48;
+		const static uint16_t cpu_Internal_And_Branch_4_ARM = 62;
+		const static uint16_t cpu_Internal_And_Branch_4_ARM_Spec_Bx = 63;
+		const static uint16_t cpu_Internal_Can_Save_ARM = 64;
+		const static uint16_t cpu_Internal_Can_Save_TMB = 65;
+		const static uint16_t cpu_Internal_Halted = 66;
+		const static uint16_t cpu_Multiply_Cycles = 67;
+		const static uint16_t cpu_Pause_For_DMA = 68;
+		const static uint16_t cpu_JAM = 69;
 		
 		// Instruction Operations ARM
 		const static uint16_t cpu_ARM_AND = 0;
@@ -1823,6 +1843,8 @@ namespace GBAHawk
 		void cpu_Reset();
 
 		void cpu_Decode_ARM();
+
+		void cpu_ARM_Spec_Bx();
 
 		void cpu_Decode_TMB();
 
@@ -3458,8 +3480,7 @@ namespace GBAHawk
 			saver = bool_saver(cpu_FlagI_Old, saver);
 			saver = bool_saver(cpu_LDM_Glitch_Mode, saver);
 			saver = bool_saver(cpu_LDM_Glitch_Store, saver);
-			saver = bool_saver(cpu_Decode_As_Thumb, saver);
-			
+
 			saver = bool_saver(stopped, saver);
 			saver = bool_saver(cpu_Trigger_Unhalt, saver);
 			saver = bool_saver(cpu_Trigger_Unhalt_2, saver);
@@ -3582,7 +3603,6 @@ namespace GBAHawk
 			loader = bool_loader(&cpu_FlagI_Old, loader);
 			loader = bool_loader(&cpu_LDM_Glitch_Mode, loader);
 			loader = bool_loader(&cpu_LDM_Glitch_Store, loader);
-			loader = bool_loader(&cpu_Decode_As_Thumb, loader);
 
 			loader = bool_loader(&stopped, loader);
 			loader = bool_loader(&cpu_Trigger_Unhalt, loader);

@@ -14,19 +14,6 @@ namespace GBAHawk
 	// then the returned value will be the banked register and user mode register OR'd together
 	void GBA_System::cpu_LDM_Glitch_Decode_ARM()
 	{
-		if (cpu_Decode_As_Thumb)
-		{
-			cpu_Thumb_Mode = true;
-
-			cpu_Decode_TMB();
-
-			cpu_Instr_TMB_1 = (uint16_t)cpu_Instr_ARM_1;
-
-			cpu_Decode_As_Thumb = false;
-
-			return;
-		}
-		
 		if (TraceCallback) TraceCallback(0);
 
 		// local variables not stated (evaluated each time)
