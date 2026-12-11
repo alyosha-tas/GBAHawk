@@ -17,6 +17,8 @@ namespace BizHawk.Emulation.Cores.Nintendo.GBA
 			ser.Sync(nameof(GBP_Screen_Detection), ref GBP_Screen_Detection);
 			ser.Sync(nameof(GBP_Screen_Count), ref GBP_Screen_Count);
 
+			ser.Sync(nameof(_ghostvidbuffer), ref _ghostvidbuffer, false);
+
 			if (ser.IsReader)
 			{
 				ser.Sync(nameof(GBA_core), ref GBA_core, false);

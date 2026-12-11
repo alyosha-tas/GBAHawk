@@ -39,6 +39,11 @@ namespace BizHawk.Emulation.Cores.Nintendo.GBA
 
 		public class GBASettings
 		{
+			[DisplayName("LCD Ghosting")]
+			[Description("Enable LCD Ghosting")]
+			[DefaultValue(false)]
+			public bool LCD_Ghost { get; set; }
+
 			public GBASettings Clone()
 			{
 				return (GBASettings)MemberwiseClone();

@@ -50,6 +50,8 @@ namespace BizHawk.Emulation.Cores.Nintendo.GBA
 				GBP_Screen_Detection = GBACommonFunctions.Check_Video_GBP(_vidbuffer);
 			}
 
+			BlendVideoBuffer();
+
 			return true;
 		}
 
@@ -187,10 +189,57 @@ namespace BizHawk.Emulation.Cores.Nintendo.GBA
 		}
 
 		public int[] _vidbuffer = new int[240 * 160];
+		public int[] _ghostvidbuffer = new int[240 * 160];
 
 		public int[] GetVideoBuffer()
 		{
 			return _vidbuffer;
+		}
+
+		public void BlendVideoBuffer()
+		{
+			if (Settings.LCD_Ghost)
+			{
+				uint r,g,b;
+				uint r_o,g_o,b_o;
+				uint r_n, g_n, b_n;
+
+				int old_color;
+
+				for (int i = 0; i < _vidbuffer.Length; i++)
+				{
+					old_color = _vidbuffer[i];
+				
+					r = (uint)_vidbuffer[i] & 0xFF;
+					g = (uint)(_vidbuffer[i] >> 8) & 0xFF;
+					b = (uint)(_vidbuffer[i] >> 16) & 0xFF;
+
+					// assume half brightness for now
+					r_o = (uint)(_ghostvidbuffer[i] & 0xC0);
+					g_o = (uint)((_ghostvidbuffer[i] >> 8) & 0xC0);
+					b_o = (uint)((_ghostvidbuffer[i] >> 16) & 0xC0);
+
+					_ghostvidbuffer[i] = old_color;
+
+					if (r >= r_o) {r_n = r; }
+					else { r_n = r_o; }
+
+					if (g >= g_o) { g_n = g; }
+					else { g_n = g_o; }
+
+					if (b >= b_o) { b_n = b; }
+					else { b_n = b_o; }
+
+					_vidbuffer[i] = (int)(0xFF000000 | r_n | (g_n << 8) | (b_n << 16));
+				}
+			}
+			else
+			{
+				for (int i = 0; i < _vidbuffer.Length; i++)
+				{
+					_ghostvidbuffer[i] = _vidbuffer[i];
+				}
+			}
 		}
 
 		public int VirtualWidth => 240;
