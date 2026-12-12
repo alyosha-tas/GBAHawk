@@ -23,17 +23,17 @@ namespace GBAHawk
 		uint32_t total_mask = 0;
 
 		// assuming condition check will fail
-		cpu_Instr_Type = cpu_Internal_And_Prefetch_ARM;
+		cpu_Instr_Type = cpu_Internal_And_Prefetch;
 
 		if (cpu_ARM_Condition_Check())
 		{
-			switch ((cpu_Instr_ARM_2 >> 25) & 7)
+			switch ((cpu_Instr_2 >> 25) & 7)
 			{
 				case 0:
-					if ((cpu_Instr_ARM_2 & 0x90) == 0x90)
+					if ((cpu_Instr_2 & 0x90) == 0x90)
 					{
 						// miscellaneous
-						if (((cpu_Instr_ARM_2 & 0xF0) == 0x90))
+						if (((cpu_Instr_2 & 0xF0) == 0x90))
 						{
 							cpu_Mul_Swap_Decode_ARM_LDM();
 						}
@@ -42,7 +42,7 @@ namespace GBAHawk
 							// halfword or byte transfers
 							cpu_Instr_Type = cpu_Prefetch_And_Load_Store_ARM;
 
-							switch ((cpu_Instr_ARM_2 >> 5) & 0x3)
+							switch ((cpu_Instr_2 >> 5) & 0x3)
 							{
 								// 0 case is not a load store instruction
 								case 0x1:
@@ -63,27 +63,27 @@ namespace GBAHawk
 									break;
 							}
 
-							if ((cpu_Instr_ARM_2 & 0x00400000) == 0x00400000)
+							if ((cpu_Instr_2 & 0x00400000) == 0x00400000)
 							{
-								cpu_Addr_Offset = ((cpu_Instr_ARM_2 >> 4) & 0xF0) | (cpu_Instr_ARM_2 & 0xF);
+								cpu_Addr_Offset = ((cpu_Instr_2 >> 4) & 0xF0) | (cpu_Instr_2 & 0xF);
 							}
 							else
 							{
-								cpu_Addr_Offset = cpu_Regs[cpu_Instr_ARM_2 & 0xF];
+								cpu_Addr_Offset = cpu_Regs[cpu_Instr_2 & 0xF];
 							}
 
-							cpu_LS_Is_Load = (cpu_Instr_ARM_2 & 0x100000) == 0x100000;
+							cpu_LS_Is_Load = (cpu_Instr_2 & 0x100000) == 0x100000;
 
-							cpu_Base_Reg = ((cpu_Instr_ARM_2 >> 16) & 0xF);
+							cpu_Base_Reg = ((cpu_Instr_2 >> 16) & 0xF);
 
-							cpu_Temp_Reg_Ptr = ((cpu_Instr_ARM_2 >> 12) & 0xF);
+							cpu_Temp_Reg_Ptr = ((cpu_Instr_2 >> 12) & 0xF);
 
 							cpu_Overwrite_Base_Reg = false;
 
-							if ((cpu_Instr_ARM_2 & 0x1000000) == 0x1000000)
+							if ((cpu_Instr_2 & 0x1000000) == 0x1000000)
 							{
 								// increment first
-								if ((cpu_Instr_ARM_2 & 0x800000) == 0x800000)
+								if ((cpu_Instr_2 & 0x800000) == 0x800000)
 								{
 									cpu_Temp_Addr = (uint32_t)(cpu_LDM_Glitch_Get_Reg(cpu_Base_Reg) + cpu_Addr_Offset);
 								}
@@ -92,7 +92,7 @@ namespace GBAHawk
 									cpu_Temp_Addr = (uint32_t)(cpu_LDM_Glitch_Get_Reg(cpu_Base_Reg) - cpu_Addr_Offset);
 								}
 
-								if ((cpu_Instr_ARM_2 & 0x200000) == 0x200000)
+								if ((cpu_Instr_2 & 0x200000) == 0x200000)
 								{
 									// write back, but don't write back a loaded register
 									cpu_Overwrite_Base_Reg = !cpu_LS_Is_Load || (cpu_Base_Reg != cpu_Temp_Reg_Ptr);
@@ -108,7 +108,7 @@ namespace GBAHawk
 								// write back, but don't write back a loaded register
 								cpu_Overwrite_Base_Reg = !cpu_LS_Is_Load || (cpu_Base_Reg != cpu_Temp_Reg_Ptr);
 
-								if ((cpu_Instr_ARM_2 & 0x800000) == 0x800000)
+								if ((cpu_Instr_2 & 0x800000) == 0x800000)
 								{
 									cpu_Write_Back_Addr = (uint32_t)(cpu_Temp_Addr + cpu_Addr_Offset);
 								}
@@ -125,11 +125,11 @@ namespace GBAHawk
 					else
 					{
 						// ALU ops
-						cpu_ALU_S_Bit = (cpu_Instr_ARM_2 & 0x100000) == 0x100000;
+						cpu_ALU_S_Bit = (cpu_Instr_2 & 0x100000) == 0x100000;
 
-						cpu_ALU_Reg_Dest = ((cpu_Instr_ARM_2 >> 12) & 0xF);
+						cpu_ALU_Reg_Dest = ((cpu_Instr_2 >> 12) & 0xF);
 
-						cpu_ALU_Reg_Src = ((cpu_Instr_ARM_2 >> 16) & 0xF);
+						cpu_ALU_Reg_Src = ((cpu_Instr_2 >> 16) & 0xF);
 
 						cpu_Temp_Reg = cpu_LDM_Glitch_Get_Reg((uint32_t)cpu_ALU_Reg_Src);
 
@@ -145,7 +145,7 @@ namespace GBAHawk
 							cpu_Dest_Is_R15 = false;
 						}
 
-						switch ((cpu_Instr_ARM_2 >> 21) & 0xF)
+						switch ((cpu_Instr_2 >> 21) & 0xF)
 						{
 							case 0x0: cpu_Exec_ARM = cpu_ARM_AND_LDM; cpu_Clear_Pipeline = true; break;
 							case 0x1: cpu_Exec_ARM = cpu_ARM_EOR_LDM; cpu_Clear_Pipeline = true; break;
@@ -166,23 +166,23 @@ namespace GBAHawk
 						}
 
 						// even TST / TEQ / CMP / CMN take the branch path, but don't reset the pipeline
-						cpu_Instr_Type = cpu_Dest_Is_R15 ? cpu_Internal_And_Branch_2_ARM : cpu_Internal_And_Prefetch_ARM;
+						cpu_Instr_Type = cpu_Dest_Is_R15 ? cpu_Internal_And_Branch_2_ARM : cpu_Internal_And_Prefetch;
 
 						bool is_RRX = false;
 
-						cpu_ALU_Long_Result = cpu_LDM_Glitch_Get_Reg(cpu_Instr_ARM_2 & 0xF);
+						cpu_ALU_Long_Result = cpu_LDM_Glitch_Get_Reg(cpu_Instr_2 & 0xF);
 
 						cpu_LDM_Glitch_Store = true;
 
-						if ((cpu_Instr_ARM_2 & 0x10) != 0x0)
+						if ((cpu_Instr_2 & 0x10) != 0x0)
 						{
 							// don't use glitched operands because the glitched reg is read first
 							cpu_LDM_Glitch_Store = false;
 							cpu_Temp_Reg = cpu_Regs[cpu_ALU_Reg_Src];
-							cpu_ALU_Long_Result = cpu_Regs[cpu_Instr_ARM_2 & 0xF];
+							cpu_ALU_Long_Result = cpu_Regs[cpu_Instr_2 & 0xF];
 
 							// if the pc is the shifted value or operand, and its a register shift, it is the incremented value that is used
-							if ((cpu_Instr_ARM_2 & 0xF) == 15)
+							if ((cpu_Instr_2 & 0xF) == 15)
 							{
 								cpu_ALU_Long_Result += 4; cpu_ALU_Long_Result &= cpu_Cast_Int;
 							}
@@ -193,25 +193,25 @@ namespace GBAHawk
 							}
 
 							// register shifts take an extra cycle
-							if (cpu_Instr_Type == cpu_Internal_And_Prefetch_ARM) { cpu_Instr_Type = cpu_Internal_And_Prefetch_2_ARM; }
+							if (cpu_Instr_Type == cpu_Internal_And_Prefetch) { cpu_Instr_Type = cpu_Internal_And_Prefetch_2; }
 							else if (cpu_Instr_Type == cpu_Internal_And_Branch_2_ARM) { cpu_Instr_Type = cpu_Internal_And_Branch_3_ARM; }
 						}
 
 						cpu_ALU_Shift_Carry = (uint32_t)(cpu_FlagCget() ? 1 : 0);
 
-						switch ((cpu_Instr_ARM_2 >> 5) & 3)
+						switch ((cpu_Instr_2 >> 5) & 3)
 						{
 							case 0:         // LSL
 								// calculate immedaite value
-								if ((cpu_Instr_ARM_2 & 0x10) == 0x0)
+								if ((cpu_Instr_2 & 0x10) == 0x0)
 								{
 									// immediate shift
-									cpu_Shift_Imm = ((cpu_Instr_ARM_2 >> 7) & 0x1F);
+									cpu_Shift_Imm = ((cpu_Instr_2 >> 7) & 0x1F);
 								}
 								else
 								{
 									// register shift
-									cpu_Shift_Imm = (cpu_LDM_Glitch_Get_Reg((cpu_Instr_ARM_2 >> 8) & 0xF) & 0xFF);
+									cpu_Shift_Imm = (cpu_LDM_Glitch_Get_Reg((cpu_Instr_2 >> 8) & 0xF) & 0xFF);
 								}
 
 								cpu_ALU_Long_Result = cpu_ALU_Long_Result << cpu_Shift_Imm;
@@ -224,17 +224,17 @@ namespace GBAHawk
 
 							case 1:         // LSR
 								// calculate immedaite value
-								if ((cpu_Instr_ARM_2 & 0x10) == 0x0)
+								if ((cpu_Instr_2 & 0x10) == 0x0)
 								{
 									// immediate shift
-									cpu_Shift_Imm = ((cpu_Instr_ARM_2 >> 7) & 0x1F);
+									cpu_Shift_Imm = ((cpu_Instr_2 >> 7) & 0x1F);
 
 									if (cpu_Shift_Imm == 0) { cpu_Shift_Imm = 32; }
 								}
 								else
 								{
 									// register shift
-									cpu_Shift_Imm = (cpu_LDM_Glitch_Get_Reg((cpu_Instr_ARM_2 >> 8) & 0xF) & 0xFF);
+									cpu_Shift_Imm = (cpu_LDM_Glitch_Get_Reg((cpu_Instr_2 >> 8) & 0xF) & 0xFF);
 								}
 
 								if (cpu_Shift_Imm != 0)
@@ -246,17 +246,17 @@ namespace GBAHawk
 
 							case 2:         // ASR
 								// calculate immedaite value
-								if ((cpu_Instr_ARM_2 & 0x10) == 0x0)
+								if ((cpu_Instr_2 & 0x10) == 0x0)
 								{
 									// immediate shift
-									cpu_Shift_Imm = ((cpu_Instr_ARM_2 >> 7) & 0x1F);
+									cpu_Shift_Imm = ((cpu_Instr_2 >> 7) & 0x1F);
 
 									if (cpu_Shift_Imm == 0) { cpu_Shift_Imm = 32; }
 								}
 								else
 								{
 									// register shift
-									cpu_Shift_Imm = (cpu_LDM_Glitch_Get_Reg((cpu_Instr_ARM_2 >> 8) & 0xF) & 0xFF);
+									cpu_Shift_Imm = (cpu_LDM_Glitch_Get_Reg((cpu_Instr_2 >> 8) & 0xF) & 0xFF);
 								}
 
 								cpu_ALU_Temp_S_Val = (uint32_t)(cpu_ALU_Long_Result & cpu_Neg_Compare);
@@ -271,17 +271,17 @@ namespace GBAHawk
 
 							case 3:         // RRX
 								// calculate immedaite value
-								if ((cpu_Instr_ARM_2 & 0x10) == 0x0)
+								if ((cpu_Instr_2 & 0x10) == 0x0)
 								{
 									// immediate shift
-									cpu_Shift_Imm = ((cpu_Instr_ARM_2 >> 7) & 0x1F);
+									cpu_Shift_Imm = ((cpu_Instr_2 >> 7) & 0x1F);
 
 									if (cpu_Shift_Imm == 0) { is_RRX = true; }
 								}
 								else
 								{
 									// register shift
-									cpu_Shift_Imm = (cpu_LDM_Glitch_Get_Reg((cpu_Instr_ARM_2 >> 8) & 0xF) & 0xFF);
+									cpu_Shift_Imm = (cpu_LDM_Glitch_Get_Reg((cpu_Instr_2 >> 8) & 0xF) & 0xFF);
 								}
 
 								if (is_RRX)
@@ -307,26 +307,26 @@ namespace GBAHawk
 						// overwrite certain instructions
 						if (!cpu_ALU_S_Bit)
 						{
-							if (((cpu_Instr_ARM_2 >> 21) & 0xC) == 8)
+							if (((cpu_Instr_2 >> 21) & 0xC) == 8)
 							{
 								// Bit 4 always chooses Bx
-								if ((cpu_Instr_ARM_2 & 0x10) == 0x10)
+								if ((cpu_Instr_2 & 0x10) == 0x10)
 								{
 									// Branch and exchange
 									cpu_Instr_Type = cpu_Prefetch_And_Branch_Ex_ARM;
 
-									cpu_Base_Reg = (cpu_Instr_ARM_2 & 0xF);
+									cpu_Base_Reg = (cpu_Instr_2 & 0xF);
 
-									cpu_Base_Reg_2 = (uint32_t)((cpu_Instr_ARM_2 >> 12) & 0xF);
+									cpu_Base_Reg_2 = (uint32_t)((cpu_Instr_2 >> 12) & 0xF);
 
 									cpu_Temp_Reg = cpu_LDM_Glitch_Get_Reg(cpu_Base_Reg);
 
 									return; // avoid jumping to ALU code
 								}
 
-								if (((cpu_Instr_ARM_2 >> 21) & 1) == 1)
+								if (((cpu_Instr_2 >> 21) & 1) == 1)
 								{
-									cpu_Instr_Type = cpu_Internal_And_Prefetch_ARM;
+									cpu_Instr_Type = cpu_Internal_And_Prefetch;
 									cpu_Exec_ARM = cpu_ARM_MRS_LDM;
 								}
 								else
@@ -343,11 +343,11 @@ namespace GBAHawk
 
 				case 1:
 					// ALU ops
-					cpu_ALU_S_Bit = (cpu_Instr_ARM_2 & 0x100000) == 0x100000;
+					cpu_ALU_S_Bit = (cpu_Instr_2 & 0x100000) == 0x100000;
 
-					cpu_ALU_Reg_Dest = ((cpu_Instr_ARM_2 >> 12) & 0xF);
+					cpu_ALU_Reg_Dest = ((cpu_Instr_2 >> 12) & 0xF);
 
-					cpu_ALU_Reg_Src = ((cpu_Instr_ARM_2 >> 16) & 0xF);
+					cpu_ALU_Reg_Src = ((cpu_Instr_2 >> 16) & 0xF);
 					cpu_Temp_Reg = cpu_LDM_Glitch_Get_Reg(cpu_ALU_Reg_Src);
 
 					// slightly different code path for R15 as destination, since it's closer to a branch
@@ -362,7 +362,7 @@ namespace GBAHawk
 						cpu_Dest_Is_R15 = false;
 					}
 
-					switch ((cpu_Instr_ARM_2 >> 21) & 0xF)
+					switch ((cpu_Instr_2 >> 21) & 0xF)
 					{
 						case 0x0: cpu_Exec_ARM = cpu_ARM_AND_LDM; cpu_Clear_Pipeline = true; break;
 						case 0x1: cpu_Exec_ARM = cpu_ARM_EOR_LDM; cpu_Clear_Pipeline = true; break;
@@ -385,15 +385,15 @@ namespace GBAHawk
 					cpu_LDM_Glitch_Store = true;
 
 					// even TST / TEQ / CMP / CMN take the branch path, but don't reset the pipeline
-					cpu_Instr_Type = cpu_Dest_Is_R15 ? cpu_Internal_And_Branch_2_ARM : cpu_Internal_And_Prefetch_ARM;
+					cpu_Instr_Type = cpu_Dest_Is_R15 ? cpu_Internal_And_Branch_2_ARM : cpu_Internal_And_Prefetch;
 
 					// calculate immedaite value
-					cpu_ALU_Temp_Val = cpu_Instr_ARM_2 & 0xFF;
+					cpu_ALU_Temp_Val = cpu_Instr_2 & 0xFF;
 
 					cpu_ALU_Shift_Carry = (uint32_t)(cpu_FlagCget() ? 1 : 0);
 
 					// Note: the shift val is multiplied by 2 (so only shift by 7 below)
-					for (int i = 1; i <= ((cpu_Instr_ARM_2 >> 7) & 0x1E); i++)
+					for (int i = 1; i <= ((cpu_Instr_2 >> 7) & 0x1E); i++)
 					{
 						cpu_ALU_Shift_Carry = cpu_ALU_Temp_Val & 1;
 						cpu_ALU_Temp_Val = (cpu_ALU_Temp_Val >> 1) | (cpu_ALU_Shift_Carry << 31);
@@ -402,11 +402,11 @@ namespace GBAHawk
 					// overwrite certain instructions
 					if (!cpu_ALU_S_Bit)
 					{
-						switch ((cpu_Instr_ARM_2 >> 21) & 0xF)
+						switch ((cpu_Instr_2 >> 21) & 0xF)
 						{
 							case 0x8:
 								// Gltiched version of MSR
-								cpu_Instr_Type = cpu_Internal_And_Prefetch_ARM;
+								cpu_Instr_Type = cpu_Internal_And_Prefetch;
 								cpu_Exec_ARM = cpu_ARM_MSR_LDM_Glitchy;
 								break;
 							case 0x9:
@@ -415,7 +415,7 @@ namespace GBAHawk
 								break;
 							case 0xA:
 								// Gltiched version of MSR
-								cpu_Instr_Type = cpu_Internal_And_Prefetch_ARM;
+								cpu_Instr_Type = cpu_Internal_And_Prefetch;
 								cpu_Exec_ARM = cpu_ARM_MSR_LDM_Glitchy;
 								break;
 							case 0xB:
@@ -432,7 +432,7 @@ namespace GBAHawk
 					// load / store immediate offset
 					cpu_Instr_Type = cpu_Prefetch_And_Load_Store_ARM;
 
-					if ((cpu_Instr_ARM_2 & 0x400000) == 0x400000)
+					if ((cpu_Instr_2 & 0x400000) == 0x400000)
 					{
 						cpu_Next_Load_Store_Type = cpu_Load_Store_Byte_ARM;
 						cpu_Sign_Extend_Load = false;
@@ -442,20 +442,20 @@ namespace GBAHawk
 						cpu_Next_Load_Store_Type = cpu_Load_Store_Word_ARM;
 					}
 
-					cpu_Addr_Offset = cpu_Instr_ARM_2 & 0xFFF;
+					cpu_Addr_Offset = cpu_Instr_2 & 0xFFF;
 
-					cpu_LS_Is_Load = (cpu_Instr_ARM_2 & 0x100000) == 0x100000;
+					cpu_LS_Is_Load = (cpu_Instr_2 & 0x100000) == 0x100000;
 
-					cpu_Base_Reg = ((cpu_Instr_ARM_2 >> 16) & 0xF);
+					cpu_Base_Reg = ((cpu_Instr_2 >> 16) & 0xF);
 
-					cpu_Temp_Reg_Ptr = ((cpu_Instr_ARM_2 >> 12) & 0xF);
+					cpu_Temp_Reg_Ptr = ((cpu_Instr_2 >> 12) & 0xF);
 
 					cpu_Overwrite_Base_Reg = false;
 
-					if ((cpu_Instr_ARM_2 & 0x1000000) == 0x1000000)
+					if ((cpu_Instr_2 & 0x1000000) == 0x1000000)
 					{
 						// increment first
-						if ((cpu_Instr_ARM_2 & 0x800000) == 0x800000)
+						if ((cpu_Instr_2 & 0x800000) == 0x800000)
 						{
 							cpu_Temp_Addr = (uint32_t)(cpu_LDM_Glitch_Get_Reg(cpu_Base_Reg) + cpu_Addr_Offset);
 						}
@@ -464,7 +464,7 @@ namespace GBAHawk
 							cpu_Temp_Addr = (uint32_t)(cpu_LDM_Glitch_Get_Reg(cpu_Base_Reg) - cpu_Addr_Offset);
 						}
 
-						if ((cpu_Instr_ARM_2 & 0x200000) == 0x200000)
+						if ((cpu_Instr_2 & 0x200000) == 0x200000)
 						{
 							// write back, but don't write back a loaded register
 							cpu_Overwrite_Base_Reg = !cpu_LS_Is_Load || (cpu_Base_Reg != cpu_Temp_Reg_Ptr);
@@ -480,7 +480,7 @@ namespace GBAHawk
 						// write back, but don't write back a loaded register
 						cpu_Overwrite_Base_Reg = !cpu_LS_Is_Load || (cpu_Base_Reg != cpu_Temp_Reg_Ptr);
 
-						if ((cpu_Instr_ARM_2 & 0x800000) == 0x800000)
+						if ((cpu_Instr_2 & 0x800000) == 0x800000)
 						{
 							cpu_Write_Back_Addr = (uint32_t)(cpu_Temp_Addr + cpu_Addr_Offset);
 						}
@@ -495,12 +495,12 @@ namespace GBAHawk
 					break;
 
 				case 3:
-					if ((cpu_Instr_ARM_2 & 0x10) == 0)
+					if ((cpu_Instr_2 & 0x10) == 0)
 					{
 						// load / store register offset
 						cpu_Instr_Type = cpu_Prefetch_And_Load_Store_ARM;
 
-						if ((cpu_Instr_ARM_2 & 0x00400000) == 0x00400000)
+						if ((cpu_Instr_2 & 0x00400000) == 0x00400000)
 						{
 							cpu_Next_Load_Store_Type = cpu_Load_Store_Byte_ARM;
 							cpu_Sign_Extend_Load = false;
@@ -510,17 +510,17 @@ namespace GBAHawk
 							cpu_Next_Load_Store_Type = cpu_Load_Store_Word_ARM;
 						}
 
-						cpu_LS_Is_Load = (cpu_Instr_ARM_2 & 0x100000) == 0x100000;
+						cpu_LS_Is_Load = (cpu_Instr_2 & 0x100000) == 0x100000;
 
-						cpu_Base_Reg = ((cpu_Instr_ARM_2 >> 16) & 0xF);
+						cpu_Base_Reg = ((cpu_Instr_2 >> 16) & 0xF);
 
-						cpu_Temp_Reg_Ptr = ((cpu_Instr_ARM_2 >> 12) & 0xF);
+						cpu_Temp_Reg_Ptr = ((cpu_Instr_2 >> 12) & 0xF);
 
-						cpu_Temp_Data = cpu_LDM_Glitch_Get_Reg(cpu_Instr_ARM_2 & 0xF);
+						cpu_Temp_Data = cpu_LDM_Glitch_Get_Reg(cpu_Instr_2 & 0xF);
 
-						cpu_Shift_Imm = ((cpu_Instr_ARM_2 >> 7) & 0x1F);
+						cpu_Shift_Imm = ((cpu_Instr_2 >> 7) & 0x1F);
 
-						switch ((cpu_Instr_ARM_2 >> 5) & 3)
+						switch ((cpu_Instr_2 >> 5) & 3)
 						{
 							case 0:         // LSL
 								cpu_Temp_Data = cpu_Temp_Data << cpu_Shift_Imm;
@@ -563,10 +563,10 @@ namespace GBAHawk
 
 						cpu_Overwrite_Base_Reg = false;
 
-						if ((cpu_Instr_ARM_2 & 0x1000000) == 0x1000000)
+						if ((cpu_Instr_2 & 0x1000000) == 0x1000000)
 						{
 							// increment first
-							if ((cpu_Instr_ARM_2 & 0x800000) == 0x800000)
+							if ((cpu_Instr_2 & 0x800000) == 0x800000)
 							{
 								cpu_Temp_Addr = (uint32_t)(cpu_LDM_Glitch_Get_Reg(cpu_Base_Reg) + cpu_Temp_Data);
 							}
@@ -575,7 +575,7 @@ namespace GBAHawk
 								cpu_Temp_Addr = (uint32_t)(cpu_LDM_Glitch_Get_Reg(cpu_Base_Reg) - cpu_Temp_Data);
 							}
 
-							if ((cpu_Instr_ARM_2 & 0x200000) == 0x200000)
+							if ((cpu_Instr_2 & 0x200000) == 0x200000)
 							{
 								// write back, but don't write back a loaded register
 								cpu_Overwrite_Base_Reg = !cpu_LS_Is_Load || (cpu_Base_Reg != cpu_Temp_Reg_Ptr);
@@ -591,7 +591,7 @@ namespace GBAHawk
 							// write back, but don't write back a loaded register
 							cpu_Overwrite_Base_Reg = !cpu_LS_Is_Load || (cpu_Base_Reg != cpu_Temp_Reg_Ptr);
 
-							if ((cpu_Instr_ARM_2 & 0x800000) == 0x800000)
+							if ((cpu_Instr_2 & 0x800000) == 0x800000)
 							{
 								cpu_Write_Back_Addr = (uint32_t)(cpu_Temp_Addr + cpu_Temp_Data);
 							}
@@ -617,9 +617,9 @@ namespace GBAHawk
 					cpu_Instr_Type = cpu_Prefetch_And_Load_Store_ARM;
 					cpu_Next_Load_Store_Type = cpu_Multi_Load_Store_ARM;
 
-					cpu_LS_Is_Load = (cpu_Instr_ARM_2 & 0x100000) == 0x100000;
+					cpu_LS_Is_Load = (cpu_Instr_2 & 0x100000) == 0x100000;
 
-					cpu_Base_Reg = ((cpu_Instr_ARM_2 >> 16) & 0xF);
+					cpu_Base_Reg = ((cpu_Instr_2 >> 16) & 0xF);
 
 					cpu_Temp_Addr = cpu_LDM_Glitch_Get_Reg(cpu_Base_Reg);
 
@@ -627,31 +627,31 @@ namespace GBAHawk
 
 					cpu_Overwrite_Base_Reg = false;
 
-					if ((cpu_Instr_ARM_2 & 0x200000) == 0x200000)
+					if ((cpu_Instr_2 & 0x200000) == 0x200000)
 					{
 						// The documentation gives this case as unpredictable for now copy Thumb logic
-						cpu_Overwrite_Base_Reg = !cpu_LS_Is_Load || (((cpu_Instr_ARM_2 >> cpu_Base_Reg) & 1) == 0);
+						cpu_Overwrite_Base_Reg = !cpu_LS_Is_Load || (((cpu_Instr_2 >> cpu_Base_Reg) & 1) == 0);
 					}
 
-					cpu_Multi_Before = (cpu_Instr_ARM_2 & 0x1000000) == 0x1000000;
+					cpu_Multi_Before = (cpu_Instr_2 & 0x1000000) == 0x1000000;
 
-					cpu_Multi_Inc = (cpu_Instr_ARM_2 & 0x800000) == 0x800000;
+					cpu_Multi_Inc = (cpu_Instr_2 & 0x800000) == 0x800000;
 
 					// build list of registers to access
 					cpu_Multi_List_Size = cpu_Multi_List_Ptr = 0;
 
 					// need some special logic here, if the S bit is set, we swap out registers to user mode for the accesses
 					// then swap back afterwards, but only if reg15 is not accessed in a load
-					cpu_Multi_S_Bit = (cpu_Instr_ARM_2 & 0x400000) == 0x400000;
+					cpu_Multi_S_Bit = (cpu_Instr_2 & 0x400000) == 0x400000;
 					cpu_Multi_Swap = false;
 
 					for (int i = 0; i < 16; i++)
 					{
 						cpu_Regs_To_Access[cpu_Multi_List_Size] = i;
-						cpu_Multi_List_Size += ((cpu_Instr_ARM_2 >> i) & 1);
+						cpu_Multi_List_Size += ((cpu_Instr_2 >> i) & 1);
 					}
 
-					if (((cpu_Instr_ARM_2 & 0x8000) != 0) && cpu_LS_Is_Load) { Use_Reg_15 = true; }
+					if (((cpu_Instr_2 & 0x8000) != 0) && cpu_LS_Is_Load) { Use_Reg_15 = true; }
 
 					cpu_Special_Inc = false;
 
@@ -698,9 +698,9 @@ namespace GBAHawk
 
 				case 5:
 					// branch
-					cpu_Instr_Type = cpu_Internal_And_Branch_1_ARM;
+					cpu_Instr_Type = cpu_Internal_And_Branch_1;
 
-					ofst = ((cpu_Instr_ARM_2 & 0xFFFFFF) << 2);
+					ofst = ((cpu_Instr_2 & 0xFFFFFF) << 2);
 
 					// offset is signed
 					if ((ofst & 0x2000000) == 0x2000000) { ofst = (ofst | 0xFC000000); }
@@ -708,7 +708,7 @@ namespace GBAHawk
 					cpu_Temp_Reg = (uint32_t)(cpu_Regs[15] + ofst);
 
 					// Link if link bit set
-					if ((cpu_Instr_ARM_2 & 0x1000000) == 0x1000000)
+					if ((cpu_Instr_2 & 0x1000000) == 0x1000000)
 					{
 						cpu_Regs[14] = (uint32_t)(cpu_Regs[15] - 4);
 					}
@@ -721,7 +721,7 @@ namespace GBAHawk
 					break;
 
 				case 7:
-					if ((cpu_Instr_ARM_2 & 0x1000000) == 0x1000000)
+					if ((cpu_Instr_2 & 0x1000000) == 0x1000000)
 					{
 						// software interrupt
 						cpu_Instr_Type = cpu_Prefetch_And_SWI_Undef;
@@ -730,18 +730,18 @@ namespace GBAHawk
 					else
 					{
 						// Coprocessor Instruction (treat as Undefined Opcode Exception unless it is mrc / mcr to cp14)
-						if ((cpu_Instr_ARM_2 & 0x10) == 0x10)
+						if ((cpu_Instr_2 & 0x10) == 0x10)
 						{
 							// only cp14 responds
-							if ((cpu_Instr_ARM_2 & 0xF00) == 0xE00)
+							if ((cpu_Instr_2 & 0xF00) == 0xE00)
 							{
 								cpu_Instr_Type = cpu_Prefetch_And_Load_Store_ARM;
 
 								// MRC load, MCR store
-								cpu_LS_Is_Load = ((cpu_Instr_ARM_2 & 0x100000) == 0x100000);
+								cpu_LS_Is_Load = ((cpu_Instr_2 & 0x100000) == 0x100000);
 								cpu_Next_Load_Store_Type = cpu_Load_Store_CPR_ARM;
 
-								cpu_Temp_Reg_Ptr = (cpu_Instr_ARM_2 >> 12) & 0xF;
+								cpu_Temp_Reg_Ptr = (cpu_Instr_2 >> 12) & 0xF;
 							}
 							else
 							{
@@ -767,7 +767,7 @@ namespace GBAHawk
 		int64_t sf1 = 0;
 		int64_t sf2 = 0;
 		
-		switch ((cpu_Instr_ARM_2 >> 22) & 0x7)
+		switch ((cpu_Instr_2 >> 22) & 0x7)
 		{
 			case 0x0:
 			case 0x1:
@@ -776,30 +776,30 @@ namespace GBAHawk
 
 				cpu_Calculate_Mul_Cycles_LDM();
 
-				if ((cpu_Instr_ARM_2 & 0x00200000) == 0x00200000)
+				if ((cpu_Instr_2 & 0x00200000) == 0x00200000)
 				{
-					cpu_ALU_Long_Result = cpu_Regs[(cpu_Instr_ARM_2 >> 8) & 0xF];
-					cpu_ALU_Long_Result *= cpu_Regs[cpu_Instr_ARM_2 & 0xF];
+					cpu_ALU_Long_Result = cpu_Regs[(cpu_Instr_2 >> 8) & 0xF];
+					cpu_ALU_Long_Result *= cpu_Regs[cpu_Instr_2 & 0xF];
 
-					cpu_ALU_Long_Result += cpu_LDM_Glitch_Get_Reg((cpu_Instr_ARM_2 >> 12) & 0xF);
+					cpu_ALU_Long_Result += cpu_LDM_Glitch_Get_Reg((cpu_Instr_2 >> 12) & 0xF);
 				}
 				else
 				{
-					cpu_ALU_Long_Result = cpu_LDM_Glitch_Get_Reg((cpu_Instr_ARM_2 >> 8) & 0xF);
-					cpu_ALU_Long_Result *= cpu_LDM_Glitch_Get_Reg(cpu_Instr_ARM_2 & 0xF);
+					cpu_ALU_Long_Result = cpu_LDM_Glitch_Get_Reg((cpu_Instr_2 >> 8) & 0xF);
+					cpu_ALU_Long_Result *= cpu_LDM_Glitch_Get_Reg(cpu_Instr_2 & 0xF);
 				}
 
 				cpu_ALU_Long_Result &= cpu_Cast_Int;
 
-				if ((cpu_Instr_ARM_2 & 0x00100000) == 0x00100000)
+				if ((cpu_Instr_2 & 0x00100000) == 0x00100000)
 				{
 					cpu_FlagNset((cpu_ALU_Long_Result & cpu_Neg_Compare) == cpu_Neg_Compare);
 					cpu_FlagZset(cpu_ALU_Long_Result == 0);
 				}
 				// mul does not effect R15
-				if (((cpu_Instr_ARM_2 >> 16) & 0xF) != 0xF)
+				if (((cpu_Instr_2 >> 16) & 0xF) != 0xF)
 				{
-					cpu_Regs[(cpu_Instr_ARM_2 >> 16) & 0xF] = (uint32_t)cpu_ALU_Long_Result;
+					cpu_Regs[(cpu_Instr_2 >> 16) & 0xF] = (uint32_t)cpu_ALU_Long_Result;
 				}
 				break;
 
@@ -809,24 +809,24 @@ namespace GBAHawk
 
 				cpu_Calculate_Mul_Cycles_UL_LDM();
 
-				if ((cpu_Instr_ARM_2 & 0x00200000) == 0x00200000)
+				if ((cpu_Instr_2 & 0x00200000) == 0x00200000)
 				{
-					cpu_ALU_Long_Result = cpu_Regs[(cpu_Instr_ARM_2 >> 8) & 0xF];
-					cpu_ALU_Long_Result *= cpu_Regs[cpu_Instr_ARM_2 & 0xF];
+					cpu_ALU_Long_Result = cpu_Regs[(cpu_Instr_2 >> 8) & 0xF];
+					cpu_ALU_Long_Result *= cpu_Regs[cpu_Instr_2 & 0xF];
 
-					uint64_t a1 = cpu_LDM_Glitch_Get_Reg((cpu_Instr_ARM_2 >> 12) & 0xF);
-					uint64_t a2 = cpu_LDM_Glitch_Get_Reg((cpu_Instr_ARM_2 >> 16) & 0xF);
+					uint64_t a1 = cpu_LDM_Glitch_Get_Reg((cpu_Instr_2 >> 12) & 0xF);
+					uint64_t a2 = cpu_LDM_Glitch_Get_Reg((cpu_Instr_2 >> 16) & 0xF);
 
 					a2 = a2 << 32;
 					cpu_ALU_Long_Result += (a1 + a2);
 				}
 				else
 				{
-					cpu_ALU_Long_Result = cpu_LDM_Glitch_Get_Reg((cpu_Instr_ARM_2 >> 8) & 0xF);
-					cpu_ALU_Long_Result *= cpu_LDM_Glitch_Get_Reg(cpu_Instr_ARM_2 & 0xF);
+					cpu_ALU_Long_Result = cpu_LDM_Glitch_Get_Reg((cpu_Instr_2 >> 8) & 0xF);
+					cpu_ALU_Long_Result *= cpu_LDM_Glitch_Get_Reg(cpu_Instr_2 & 0xF);
 				}
 
-				if ((cpu_Instr_ARM_2 & 0x00100000) == 0x00100000)
+				if ((cpu_Instr_2 & 0x00100000) == 0x00100000)
 				{
 					cpu_FlagNset((cpu_ALU_Long_Result & cpu_Long_Neg_Compare) == cpu_Long_Neg_Compare);
 					cpu_FlagZset(cpu_ALU_Long_Result == 0);
@@ -834,8 +834,8 @@ namespace GBAHawk
 					// it appears the carry flag depends on the signs of the operands, but if the first operand is 0,1
 					// then it does not change (probably multiplier takes a short cut for these cases)
 					// and changes differently if it is -1
-					sf1 = (int32_t)cpu_Regs[cpu_Instr_ARM_2 & 0xF];
-					sf2 = (int32_t)cpu_Regs[(cpu_Instr_ARM_2 >> 8) & 0xF];
+					sf1 = (int32_t)cpu_Regs[cpu_Instr_2 & 0xF];
+					sf2 = (int32_t)cpu_Regs[(cpu_Instr_2 >> 8) & 0xF];
 					if (sf2 == -1)
 					{
 						// maybe its a carry from lower 16 bits)???
@@ -849,13 +849,13 @@ namespace GBAHawk
 				}
 
 				// mul does not effect R15
-				if (((cpu_Instr_ARM_2 >> 12) & 0xF) != 0xF)
+				if (((cpu_Instr_2 >> 12) & 0xF) != 0xF)
 				{
-					cpu_Regs[(cpu_Instr_ARM_2 >> 12) & 0xF] = (uint32_t)cpu_ALU_Long_Result;
+					cpu_Regs[(cpu_Instr_2 >> 12) & 0xF] = (uint32_t)cpu_ALU_Long_Result;
 				}
-				if (((cpu_Instr_ARM_2 >> 16) & 0xF) != 0xF)
+				if (((cpu_Instr_2 >> 16) & 0xF) != 0xF)
 				{
-					cpu_Regs[(cpu_Instr_ARM_2 >> 16) & 0xF] = (uint32_t)(cpu_ALU_Long_Result >> 32);
+					cpu_Regs[(cpu_Instr_2 >> 16) & 0xF] = (uint32_t)(cpu_ALU_Long_Result >> 32);
 				}
 				break;
 			case 0x3:
@@ -864,32 +864,32 @@ namespace GBAHawk
 
 				cpu_Calculate_Mul_Cycles_SL_LDM();
 
-				if ((cpu_Instr_ARM_2 & 0x00200000) == 0x00200000)
+				if ((cpu_Instr_2 & 0x00200000) == 0x00200000)
 				{
-					s1 = (int32_t)cpu_Regs[cpu_Instr_ARM_2 & 0xF];
-					s2 = (int32_t)cpu_Regs[(cpu_Instr_ARM_2 >> 8) & 0xF];
+					s1 = (int32_t)cpu_Regs[cpu_Instr_2 & 0xF];
+					s2 = (int32_t)cpu_Regs[(cpu_Instr_2 >> 8) & 0xF];
 
 					cpu_ALU_Signed_Long_Result = s1 * s2;
 
 					cpu_ALU_Long_Result = (uint64_t)cpu_ALU_Signed_Long_Result;
 
-					uint64_t a1 = cpu_LDM_Glitch_Get_Reg((cpu_Instr_ARM_2 >> 12) & 0xF);
-					uint64_t a2 = cpu_LDM_Glitch_Get_Reg((cpu_Instr_ARM_2 >> 16) & 0xF);
+					uint64_t a1 = cpu_LDM_Glitch_Get_Reg((cpu_Instr_2 >> 12) & 0xF);
+					uint64_t a2 = cpu_LDM_Glitch_Get_Reg((cpu_Instr_2 >> 16) & 0xF);
 
 					a2 = a2 << 32;
 					cpu_ALU_Long_Result += (a1 + a2);
 				}
 				else
 				{
-					s1 = (int32_t)cpu_LDM_Glitch_Get_Reg(cpu_Instr_ARM_2 & 0xF);
-					s2 = (int32_t)cpu_LDM_Glitch_Get_Reg((cpu_Instr_ARM_2 >> 8) & 0xF);
+					s1 = (int32_t)cpu_LDM_Glitch_Get_Reg(cpu_Instr_2 & 0xF);
+					s2 = (int32_t)cpu_LDM_Glitch_Get_Reg((cpu_Instr_2 >> 8) & 0xF);
 
 					cpu_ALU_Signed_Long_Result = s1 * s2;
 
 					cpu_ALU_Long_Result = (uint64_t)cpu_ALU_Signed_Long_Result;
 				}
 
-				if ((cpu_Instr_ARM_2 & 0x00100000) == 0x00100000)
+				if ((cpu_Instr_2 & 0x00100000) == 0x00100000)
 				{
 					cpu_FlagNset((cpu_ALU_Long_Result & cpu_Long_Neg_Compare) == cpu_Long_Neg_Compare);
 					cpu_FlagZset(cpu_ALU_Long_Result == 0);
@@ -903,13 +903,13 @@ namespace GBAHawk
 				}
 
 				// mul does not effect R15
-				if (((cpu_Instr_ARM_2 >> 12) & 0xF) != 0xF)
+				if (((cpu_Instr_2 >> 12) & 0xF) != 0xF)
 				{
-					cpu_Regs[(cpu_Instr_ARM_2 >> 12) & 0xF] = (uint32_t)cpu_ALU_Long_Result;
+					cpu_Regs[(cpu_Instr_2 >> 12) & 0xF] = (uint32_t)cpu_ALU_Long_Result;
 				}
-				if (((cpu_Instr_ARM_2 >> 16) & 0xF) != 0xF)
+				if (((cpu_Instr_2 >> 16) & 0xF) != 0xF)
 				{
-					cpu_Regs[(cpu_Instr_ARM_2 >> 16) & 0xF] = (uint32_t)(cpu_ALU_Long_Result >> 32);
+					cpu_Regs[(cpu_Instr_2 >> 16) & 0xF] = (uint32_t)(cpu_ALU_Long_Result >> 32);
 				}
 				break;
 
@@ -921,9 +921,9 @@ namespace GBAHawk
 				cpu_Instr_Type = cpu_Prefetch_Swap_ARM;
 				cpu_Next_Load_Store_Type = cpu_Swap_ARM;
 
-				cpu_Base_Reg = cpu_LDM_Glitch_Get_Reg((cpu_Instr_ARM_2 >> 16) & 0xF);
-				cpu_Base_Reg_2 = ((cpu_Instr_ARM_2 >> 12) & 0xF);
-				cpu_Temp_Reg_Ptr = (cpu_Instr_ARM_2 & 0xF);
+				cpu_Base_Reg = cpu_LDM_Glitch_Get_Reg((cpu_Instr_2 >> 16) & 0xF);
+				cpu_Base_Reg_2 = ((cpu_Instr_2 >> 12) & 0xF);
+				cpu_Temp_Reg_Ptr = (cpu_Instr_2 & 0xF);
 
 				cpu_Swap_Store = false;
 				break;
@@ -1189,12 +1189,12 @@ namespace GBAHawk
 			case cpu_ARM_MSR_LDM:
 				cpu_FlagI_Old = cpu_FlagIget();
 				
-				if ((cpu_Instr_ARM_2 & 0x10000) == 0x10000) { byte_mask |= 0x000000FF; }
-				if ((cpu_Instr_ARM_2 & 0x20000) == 0x20000) { byte_mask |= 0x0000FF00; }
-				if ((cpu_Instr_ARM_2 & 0x40000) == 0x40000) { byte_mask |= 0x00FF0000; }
-				if ((cpu_Instr_ARM_2 & 0x80000) == 0x80000) { byte_mask |= 0xFF000000; }
+				if ((cpu_Instr_2 & 0x10000) == 0x10000) { byte_mask |= 0x000000FF; }
+				if ((cpu_Instr_2 & 0x20000) == 0x20000) { byte_mask |= 0x0000FF00; }
+				if ((cpu_Instr_2 & 0x40000) == 0x40000) { byte_mask |= 0x00FF0000; }
+				if ((cpu_Instr_2 & 0x80000) == 0x80000) { byte_mask |= 0xFF000000; }
 
-				if ((cpu_Instr_ARM_2 & 0x400000) == 0x0)
+				if ((cpu_Instr_2 & 0x400000) == 0x0)
 				{
 					// user (unpriviliged)
 					if ((cpu_Regs[16] & 0x1F) == 0x10)
@@ -1243,7 +1243,7 @@ namespace GBAHawk
 				// It can also be a branch
 				if (cpu_ALU_Reg_Dest == 0xF)
 				{
-					cpu_Instr_Type = cpu_Internal_And_Branch_1_ARM;
+					cpu_Instr_Type = cpu_Internal_And_Branch_1;
 					cpu_Temp_Reg = cpu_Regs[cpu_ALU_Reg_Src];
 				}
 				else
@@ -1253,20 +1253,20 @@ namespace GBAHawk
 				break;
 
 			case cpu_ARM_MRS_LDM:
-				if ((cpu_Instr_ARM_2 & 0x400000) == 0x0)
+				if ((cpu_Instr_2 & 0x400000) == 0x0)
 				{
-					cpu_Regs[(cpu_Instr_ARM_2 >> 12) & 0xF] = cpu_Regs[16];
+					cpu_Regs[(cpu_Instr_2 >> 12) & 0xF] = cpu_Regs[16];
 				}
 				else
 				{
 					// user and system have no SPSR to read from
 					if (((cpu_Regs[16] & 0x1F) == 0x10) || ((cpu_Regs[16] & 0x1F) == 0x1F))
 					{
-						cpu_Regs[(cpu_Instr_ARM_2 >> 12) & 0xF] = cpu_Regs[16];
+						cpu_Regs[(cpu_Instr_2 >> 12) & 0xF] = cpu_Regs[16];
 					}
 					else
 					{
-						cpu_Regs[(cpu_Instr_ARM_2 >> 12) & 0xF] = cpu_Regs[17];
+						cpu_Regs[(cpu_Instr_2 >> 12) & 0xF] = cpu_Regs[17];
 					}
 				}
 				break;

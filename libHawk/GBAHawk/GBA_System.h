@@ -1237,13 +1237,8 @@ namespace GBAHawk
 		bool cpu_Trigger_Unhalt_3;
 		bool cpu_Trigger_Unhalt_4;
 
-		// ARM Related Variables
+		// Execution Variables
 		uint16_t cpu_Exec_ARM;
-
-		// Thumb related Variables
-		uint16_t cpu_Exec_TMB;
-
-		uint16_t cpu_Instr_TMB_0, cpu_Instr_TMB_1, cpu_Instr_TMB_2;
 		uint16_t cpu_Instr_Type;
 		uint16_t cpu_Exception_Type;
 		uint16_t cpu_Next_Load_Store_Type;
@@ -1256,7 +1251,7 @@ namespace GBAHawk
 		uint32_t cpu_intr_R13, cpu_intr_R14, cpu_intr_S;
 		uint32_t cpu_fiq_R8, cpu_fiq_R9, cpu_fiq_R10, cpu_fiq_R11, cpu_fiq_R12, cpu_fiq_R13, cpu_fiq_R14, cpu_fiq_S;
 
-		uint32_t cpu_Instr_ARM_0, cpu_Instr_ARM_1, cpu_Instr_ARM_2;
+		uint32_t cpu_Instr_0, cpu_Instr_1, cpu_Instr_2;
 		uint32_t cpu_Temp_Reg;
 		uint32_t cpu_Temp_Addr;
 		uint32_t cpu_Temp_Data;
@@ -1692,13 +1687,13 @@ namespace GBAHawk
 
 		#pragma region Constant Declarations
 		// Instruction types
-		const static uint16_t cpu_Internal_And_Prefetch_ARM = 0;
-		const static uint16_t cpu_Internal_And_Prefetch_2_ARM = 1;
+		const static uint16_t cpu_Internal_And_Prefetch = 0;
+		const static uint16_t cpu_Internal_And_Prefetch_2 = 1;
 		const static uint16_t cpu_Internal_And_Prefetch_3_ARM = 2;
-		const static uint16_t cpu_Internal_And_Branch_1_ARM = 3;
+		const static uint16_t cpu_Internal_And_Branch_1 = 3;
 		const static uint16_t cpu_Internal_And_Branch_2_ARM = 4;
 		const static uint16_t cpu_Internal_And_Branch_3_ARM = 5;
-		const static uint16_t cpu_Prefetch_Only_1_ARM = 6;
+		const static uint16_t cpu_Prefetch_Only = 6;
 		const static uint16_t cpu_Prefetch_And_Load_Store_ARM = 7;
 		const static uint16_t cpu_Load_Store_Word_ARM = 8;
 		const static uint16_t cpu_Load_Store_Half_ARM = 9;
@@ -1711,13 +1706,9 @@ namespace GBAHawk
 		const static uint16_t cpu_Prefetch_And_Branch_Ex_ARM = 16;
 
 		// edge cases where Bx changed to thumb mode without a pipeline flush
-		const static uint16_t cpu_Internal_And_Prefetch_ARM_Spec_Bx = 20;
-		const static uint16_t cpu_Internal_And_Prefetch_2_ARM_Spec_Bx = 21;
 		const static uint16_t cpu_Internal_And_Prefetch_3_ARM_Spec_Bx = 22;
-		const static uint16_t cpu_Internal_And_Branch_1_ARM_Spec_Bx = 23;
 		const static uint16_t cpu_Internal_And_Branch_2_ARM_Spec_Bx = 24;
 		const static uint16_t cpu_Internal_And_Branch_3_ARM_Spec_Bx = 25;
-		const static uint16_t cpu_Prefetch_Only_1_ARM_Spec_Bx = 26;
 		const static uint16_t cpu_Prefetch_And_Load_Store_ARM_Spec_Bx = 27;
 		const static uint16_t cpu_Load_Store_Word_ARM_Spec_Bx = 28;
 		const static uint16_t cpu_Load_Store_Half_ARM_Spec_Bx = 29;
@@ -1729,11 +1720,6 @@ namespace GBAHawk
 		const static uint16_t cpu_Swap_ARM_Spec_Bx = 35;
 		const static uint16_t cpu_Prefetch_And_Branch_Ex_ARM_Spec_Bx = 36;
 
-
-		const static uint16_t cpu_Internal_And_Prefetch_TMB = 40;
-		const static uint16_t cpu_Prefetch_Ex_TMB = 41;
-		const static uint16_t cpu_Internal_And_Branch_1_TMB = 42;
-		const static uint16_t cpu_Prefetch_Pipeline_Refill_TMB = 43;
 		const static uint16_t cpu_Prefetch_And_Load_Store_TMB = 44;
 		const static uint16_t cpu_Load_Store_Word_TMB = 45;
 		const static uint16_t cpu_Load_Store_Half_TMB = 46;
@@ -1850,7 +1836,7 @@ namespace GBAHawk
 
 		void cpu_Calculate_Mul_Cycles()
 		{
-			uint32_t temp_calc = cpu_Regs[(cpu_Instr_ARM_2 >> 8) & 0xF];
+			uint32_t temp_calc = cpu_Regs[(cpu_Instr_2 >> 8) & 0xF];
 
 			if (cpu_Thumb_Mode)
 			{
@@ -1891,7 +1877,7 @@ namespace GBAHawk
 
 			if (!cpu_Thumb_Mode)
 			{
-				if ((cpu_Instr_ARM_2 & 0x00200000) == 0x00200000)
+				if ((cpu_Instr_2 & 0x00200000) == 0x00200000)
 				{
 					cpu_Mul_Cycles += 1;
 				}
@@ -1901,7 +1887,7 @@ namespace GBAHawk
 		// seems to be based on the number of non-zero upper bits
 		void cpu_Calculate_Mul_Cycles_UL()
 		{
-			uint32_t temp_calc = cpu_Regs[(cpu_Instr_ARM_2 >> 8) & 0xF];
+			uint32_t temp_calc = cpu_Regs[(cpu_Instr_2 >> 8) & 0xF];
 
 			if ((temp_calc & 0xFF000000) != 0)
 			{
@@ -1920,7 +1906,7 @@ namespace GBAHawk
 				cpu_Mul_Cycles = 2;
 			}
 
-			if ((cpu_Instr_ARM_2 & 0x00200000) == 0x00200000)
+			if ((cpu_Instr_2 & 0x00200000) == 0x00200000)
 			{
 				cpu_Mul_Cycles += 1;
 			}
@@ -1928,7 +1914,7 @@ namespace GBAHawk
 
 		void cpu_Calculate_Mul_Cycles_SL()
 		{
-			uint32_t temp_calc = cpu_Regs[(cpu_Instr_ARM_2 >> 8) & 0xF];
+			uint32_t temp_calc = cpu_Regs[(cpu_Instr_2 >> 8) & 0xF];
 
 			// all F's seems to be a special case
 			if ((temp_calc & 0xFF000000) == 0xFF000000)
@@ -1962,7 +1948,7 @@ namespace GBAHawk
 				cpu_Mul_Cycles = 2;
 			}
 
-			if ((cpu_Instr_ARM_2 & 0x00200000) == 0x00200000)
+			if ((cpu_Instr_2 & 0x00200000) == 0x00200000)
 			{
 				cpu_Mul_Cycles += 1;
 			}
@@ -1972,13 +1958,13 @@ namespace GBAHawk
 		{
 			uint32_t temp_calc = 0;
 
-			if ((cpu_Instr_ARM_2 & 0x00200000) == 0x00200000)
+			if ((cpu_Instr_2 & 0x00200000) == 0x00200000)
 			{
-				temp_calc = cpu_Regs[(cpu_Instr_ARM_2 >> 8) & 0xF];
+				temp_calc = cpu_Regs[(cpu_Instr_2 >> 8) & 0xF];
 			}
 			else
 			{
-				temp_calc = cpu_LDM_Glitch_Get_Reg((cpu_Instr_ARM_2 >> 8) & 0xF);
+				temp_calc = cpu_LDM_Glitch_Get_Reg((cpu_Instr_2 >> 8) & 0xF);
 			}
 
 			// all F's seems to be a special case
@@ -2013,7 +1999,7 @@ namespace GBAHawk
 				cpu_Mul_Cycles = 1;
 			}
 
-			if ((cpu_Instr_ARM_2 & 0x00200000) == 0x00200000)
+			if ((cpu_Instr_2 & 0x00200000) == 0x00200000)
 			{
 				cpu_Mul_Cycles += 1;
 			}
@@ -2024,13 +2010,13 @@ namespace GBAHawk
 		{
 			uint32_t temp_calc = 0;
 			
-			if ((cpu_Instr_ARM_2 & 0x00200000) == 0x00200000)
+			if ((cpu_Instr_2 & 0x00200000) == 0x00200000)
 			{
-				temp_calc = cpu_Regs[(cpu_Instr_ARM_2 >> 8) & 0xF];
+				temp_calc = cpu_Regs[(cpu_Instr_2 >> 8) & 0xF];
 			}
 			else
 			{
-				temp_calc = cpu_LDM_Glitch_Get_Reg((cpu_Instr_ARM_2 >> 8) & 0xF);
+				temp_calc = cpu_LDM_Glitch_Get_Reg((cpu_Instr_2 >> 8) & 0xF);
 			}
 
 			if ((temp_calc & 0xFF000000) != 0)
@@ -2050,7 +2036,7 @@ namespace GBAHawk
 				cpu_Mul_Cycles = 2;
 			}
 
-			if ((cpu_Instr_ARM_2 & 0x00200000) == 0x00200000)
+			if ((cpu_Instr_2 & 0x00200000) == 0x00200000)
 			{
 				cpu_Mul_Cycles += 1;
 			}
@@ -2060,13 +2046,13 @@ namespace GBAHawk
 		{
 			uint32_t temp_calc = 0;
 
-			if ((cpu_Instr_ARM_2 & 0x00200000) == 0x00200000)
+			if ((cpu_Instr_2 & 0x00200000) == 0x00200000)
 			{
-				temp_calc = cpu_Regs[(cpu_Instr_ARM_2 >> 8) & 0xF];
+				temp_calc = cpu_Regs[(cpu_Instr_2 >> 8) & 0xF];
 			}
 			else
 			{
-				temp_calc = cpu_LDM_Glitch_Get_Reg((cpu_Instr_ARM_2 >> 8) & 0xF);
+				temp_calc = cpu_LDM_Glitch_Get_Reg((cpu_Instr_2 >> 8) & 0xF);
 			}
 
 			// all F's seems to be a special case
@@ -2101,7 +2087,7 @@ namespace GBAHawk
 				cpu_Mul_Cycles = 2;
 			}
 
-			if ((cpu_Instr_ARM_2 & 0x00200000) == 0x00200000)
+			if ((cpu_Instr_2 & 0x00200000) == 0x00200000)
 			{
 				cpu_Mul_Cycles += 1;
 			}
@@ -2115,7 +2101,7 @@ namespace GBAHawk
 
 		bool cpu_ARM_Condition_Check()
 		{
-			switch (cpu_Instr_ARM_2 & 0xF0000000)
+			switch (cpu_Instr_2 & 0xF0000000)
 			{
 				case 0x00000000: return cpu_FlagZget();
 				case 0x10000000: return !cpu_FlagZget();
@@ -2204,7 +2190,7 @@ namespace GBAHawk
 
 		bool cpu_TMB_Condition_Check()
 		{
-			switch (cpu_Instr_TMB_2 & 0xF00)
+			switch (cpu_Instr_2 & 0xF00)
 			{
 				case 0x000: return cpu_FlagZget();
 				case 0x100: return !cpu_FlagZget();
@@ -2476,7 +2462,7 @@ namespace GBAHawk
 				sprintf_s(val_char_1, 9, "%08X", (cpu_Regs[15] - 4));
 				byte_code.append(val_char_1, 8);
 				byte_code.append(":      ");
-				sprintf_s(val_char_1, 5, "%04X", cpu_Instr_TMB_2);
+				sprintf_s(val_char_1, 5, "%04X", cpu_Instr_2);
 				byte_code.append(val_char_1, 4);
 				byte_code.append("  ");
 				byte_code.append(cpu_Disassemble_TMB());
@@ -2486,7 +2472,7 @@ namespace GBAHawk
 				sprintf_s(val_char_1, 9, "%08X", (cpu_Regs[15] - 8));
 				byte_code.append(val_char_1, 8);
 				byte_code.append(":  ");
-				sprintf_s(val_char_1, 9, "%08X", cpu_Instr_ARM_2);
+				sprintf_s(val_char_1, 9, "%08X", cpu_Instr_2);
 				byte_code.append(val_char_1, 8);
 				byte_code.append("  ");
 				if (!cpu_ARM_Condition_Check()) { byte_code.append("(fail)  "); }
@@ -2507,50 +2493,50 @@ namespace GBAHawk
 
 			val_char_2 = replacer;
 
-			switch ((cpu_Instr_ARM_2 >> 25) & 7)
+			switch ((cpu_Instr_2 >> 25) & 7)
 			{
 			case 0:
-				if ((cpu_Instr_ARM_2 & 0x90) == 0x90)
+				if ((cpu_Instr_2 & 0x90) == 0x90)
 				{
 					// miscellaneous
-					if (((cpu_Instr_ARM_2 & 0xF0) == 0x90))
+					if (((cpu_Instr_2 & 0xF0) == 0x90))
 					{
-						switch ((cpu_Instr_ARM_2 >> 22) & 0x7)
+						switch ((cpu_Instr_2 >> 22) & 0x7)
 						{
 							case 0x0:
 								// Multiply
-								if ((cpu_Instr_ARM_2 & 0x00200000) == 0x00200000)
+								if ((cpu_Instr_2 & 0x00200000) == 0x00200000)
 								{
-									sprintf_s(val_char_2, 40, "MLA R%02d, R%02d * R%02d + R%02d", ((cpu_Instr_ARM_2 >> 16) & 0xF), ((cpu_Instr_ARM_2 >> 8) & 0xF), (cpu_Instr_ARM_2 & 0xF), ((cpu_Instr_ARM_2 >> 12) & 0xF));
+									sprintf_s(val_char_2, 40, "MLA R%02d, R%02d * R%02d + R%02d", ((cpu_Instr_2 >> 16) & 0xF), ((cpu_Instr_2 >> 8) & 0xF), (cpu_Instr_2 & 0xF), ((cpu_Instr_2 >> 12) & 0xF));
 								}
 								else
 								{
-									sprintf_s(val_char_2, 40, "MUL R%02d, R%02d * R%02d", ((cpu_Instr_ARM_2 >> 16) & 0xF), ((cpu_Instr_ARM_2 >> 8) & 0xF), (cpu_Instr_ARM_2 & 0xF));
+									sprintf_s(val_char_2, 40, "MUL R%02d, R%02d * R%02d", ((cpu_Instr_2 >> 16) & 0xF), ((cpu_Instr_2 >> 8) & 0xF), (cpu_Instr_2 & 0xF));
 								}
 								return std::string(val_char_2);
 
 							case 0x1:
 								// Unpredictable but still Multiply
-								if ((cpu_Instr_ARM_2 & 0x00200000) == 0x00200000)
+								if ((cpu_Instr_2 & 0x00200000) == 0x00200000)
 								{
-									sprintf_s(val_char_2, 40, "MLA R%02d, R%02d * R%02d + R%02d", ((cpu_Instr_ARM_2 >> 16) & 0xF), ((cpu_Instr_ARM_2 >> 8) & 0xF), (cpu_Instr_ARM_2 & 0xF), ((cpu_Instr_ARM_2 >> 12) & 0xF));
+									sprintf_s(val_char_2, 40, "MLA R%02d, R%02d * R%02d + R%02d", ((cpu_Instr_2 >> 16) & 0xF), ((cpu_Instr_2 >> 8) & 0xF), (cpu_Instr_2 & 0xF), ((cpu_Instr_2 >> 12) & 0xF));
 								}
 								else
 								{
-									sprintf_s(val_char_2, 40, "MUL R%02d, R%02d * R%02d", ((cpu_Instr_ARM_2 >> 16) & 0xF), ((cpu_Instr_ARM_2 >> 8) & 0xF), (cpu_Instr_ARM_2 & 0xF));
+									sprintf_s(val_char_2, 40, "MUL R%02d, R%02d * R%02d", ((cpu_Instr_2 >> 16) & 0xF), ((cpu_Instr_2 >> 8) & 0xF), (cpu_Instr_2 & 0xF));
 								}
 								return std::string(val_char_2);
 
 							case 0x2:
 								// Multiply Long - Unsigned
 								sprintf_s(val_char_2, 40, "MUL-LU R%02dH  R%02dL, R%02d * R%02d",
-									((cpu_Instr_ARM_2 >> 16) & 0xF), ((cpu_Instr_ARM_2 >> 12) & 0xF), ((cpu_Instr_ARM_2 >> 8) & 0xF), (cpu_Instr_ARM_2 & 0xF));
+									((cpu_Instr_2 >> 16) & 0xF), ((cpu_Instr_2 >> 12) & 0xF), ((cpu_Instr_2 >> 8) & 0xF), (cpu_Instr_2 & 0xF));
 								return std::string(val_char_2);
 
 							case 0x3:
 								// Multiply Long - Signed
 								sprintf_s(val_char_2, 40, "MUL-LS R%02dH  R%02dL, R%02d * R%02d",
-									((cpu_Instr_ARM_2 >> 16) & 0xF), ((cpu_Instr_ARM_2 >> 12) & 0xF), ((cpu_Instr_ARM_2 >> 8) & 0xF), (cpu_Instr_ARM_2 & 0xF));
+									((cpu_Instr_2 >> 16) & 0xF), ((cpu_Instr_2 >> 12) & 0xF), ((cpu_Instr_2 >> 8) & 0xF), (cpu_Instr_2 & 0xF));
 								return std::string(val_char_2);
 
 							case 0x4:
@@ -2558,15 +2544,15 @@ namespace GBAHawk
 							case 0x6:
 							case 0x7:
 								// Swap
-								if ((cpu_Instr_ARM_2 & 0x00400000) == 0x00400000)
+								if ((cpu_Instr_2 & 0x00400000) == 0x00400000)
 								{
 									sprintf_s(val_char_2, 40, "SWAPB R%02d, (R%02d), R%02d",
-										((cpu_Instr_ARM_2 >> 12) & 0xF), ((cpu_Instr_ARM_2 >> 16) & 0xF), (cpu_Instr_ARM_2 & 0xF));
+										((cpu_Instr_2 >> 12) & 0xF), ((cpu_Instr_2 >> 16) & 0xF), (cpu_Instr_2 & 0xF));
 								}
 								else
 								{
 									sprintf_s(val_char_2, 40, "SWAP R%02d, (R%02d), R%02d",
-										((cpu_Instr_ARM_2 >> 12) & 0xF), ((cpu_Instr_ARM_2 >> 16) & 0xF), (cpu_Instr_ARM_2 & 0xF));
+										((cpu_Instr_2 >> 12) & 0xF), ((cpu_Instr_2 >> 16) & 0xF), (cpu_Instr_2 & 0xF));
 								}
 
 								return std::string(val_char_2);
@@ -2575,7 +2561,7 @@ namespace GBAHawk
 					else
 					{
 						// halfword or byte transfers
-						if ((cpu_Instr_ARM_2 & 0x100000) == 0x100000)
+						if ((cpu_Instr_2 & 0x100000) == 0x100000)
 						{
 							ret.append("LD");
 						}
@@ -2584,7 +2570,7 @@ namespace GBAHawk
 							ret.append("ST");
 						}
 
-						switch ((cpu_Instr_ARM_2 >> 5) & 0x3)
+						switch ((cpu_Instr_2 >> 5) & 0x3)
 						{
 							// 0 case is not a load store instruction
 							case 0x1:
@@ -2602,39 +2588,39 @@ namespace GBAHawk
 								break;
 						}
 
-						if ((cpu_Instr_ARM_2 & 0x100000) == 0x100000)
+						if ((cpu_Instr_2 & 0x100000) == 0x100000)
 						{
-							sprintf_s(val_char_2, 40, "R%02d, (R%02d, ", ((cpu_Instr_ARM_2 >> 12) & 0xF), ((cpu_Instr_ARM_2 >> 16) & 0xF));
+							sprintf_s(val_char_2, 40, "R%02d, (R%02d, ", ((cpu_Instr_2 >> 12) & 0xF), ((cpu_Instr_2 >> 16) & 0xF));
 							ret.append(std::string(val_char_2));
 
-							if ((cpu_Instr_ARM_2 & 0x00400000) == 0x00400000)
+							if ((cpu_Instr_2 & 0x00400000) == 0x00400000)
 							{
-								sprintf_s(val_char_2, 40, "%2X)", ((cpu_Instr_ARM_2 >> 4) & 0xF0) | (cpu_Instr_ARM_2 & 0xF));
+								sprintf_s(val_char_2, 40, "%2X)", ((cpu_Instr_2 >> 4) & 0xF0) | (cpu_Instr_2 & 0xF));
 								ret.append(std::string(val_char_2));
 							}
 							else
 							{
-								sprintf_s(val_char_2, 40, "R%02d)", (cpu_Instr_ARM_2 & 0xF));
+								sprintf_s(val_char_2, 40, "R%02d)", (cpu_Instr_2 & 0xF));
 								ret.append(std::string(val_char_2));
 							}
 						}
 						else
 						{
-							sprintf_s(val_char_2, 40, "(R%02d, ", ((cpu_Instr_ARM_2 >> 16) & 0xF));
+							sprintf_s(val_char_2, 40, "(R%02d, ", ((cpu_Instr_2 >> 16) & 0xF));
 							ret.append(std::string(val_char_2));
 
-							if ((cpu_Instr_ARM_2 & 0x00400000) == 0x00400000)
+							if ((cpu_Instr_2 & 0x00400000) == 0x00400000)
 							{
-								sprintf_s(val_char_2, 40, "%2X), ", ((cpu_Instr_ARM_2 >> 4) & 0xF0) | (cpu_Instr_ARM_2 & 0xF));
+								sprintf_s(val_char_2, 40, "%2X), ", ((cpu_Instr_2 >> 4) & 0xF0) | (cpu_Instr_2 & 0xF));
 								ret.append(std::string(val_char_2));
 							}
 							else
 							{
-								sprintf_s(val_char_2, 40, "R%02d), ", (cpu_Instr_ARM_2 & 0xF));
+								sprintf_s(val_char_2, 40, "R%02d), ", (cpu_Instr_2 & 0xF));
 								ret.append(std::string(val_char_2));
 							}
 
-							sprintf_s(val_char_2, 40, "R%02d", ((cpu_Instr_ARM_2 >> 12) & 0xF));
+							sprintf_s(val_char_2, 40, "R%02d", ((cpu_Instr_2 >> 12) & 0xF));
 							ret.append(std::string(val_char_2));
 						}
 
@@ -2644,10 +2630,10 @@ namespace GBAHawk
 				else
 				{
 					// ALU ops
-					if ((cpu_Instr_ARM_2 & 0x100000) == 0x100000)
+					if ((cpu_Instr_2 & 0x100000) == 0x100000)
 					{
 						// update flags
-						switch ((cpu_Instr_ARM_2 >> 21) & 0xF)
+						switch ((cpu_Instr_2 >> 21) & 0xF)
 						{
 							case 0x0: ret.append("AND "); break;
 							case 0x1: ret.append("EOR "); break;
@@ -2667,13 +2653,13 @@ namespace GBAHawk
 							case 0xF: ret.append("MVN "); break;
 						}
 
-						sprintf_s(val_char_2, 40, "R%02d, R%02d, ", ((cpu_Instr_ARM_2 >> 12) & 0xF), ((cpu_Instr_ARM_2 >> 16) & 0xF));
+						sprintf_s(val_char_2, 40, "R%02d, R%02d, ", ((cpu_Instr_2 >> 12) & 0xF), ((cpu_Instr_2 >> 16) & 0xF));
 						ret.append(std::string(val_char_2));
 					}
 					else
 					{
 						// don't update flags
-						switch ((cpu_Instr_ARM_2 >> 21) & 0xF)
+						switch ((cpu_Instr_2 >> 21) & 0xF)
 						{
 							case 0x0: ret.append("AND "); break;
 							case 0x1: ret.append("EOR "); break;
@@ -2687,35 +2673,35 @@ namespace GBAHawk
 							case 0x9:
 							case 0xA:
 							case 0xB:
-								if ((cpu_Instr_ARM_2 & 0x10) == 0x10)
+								if ((cpu_Instr_2 & 0x10) == 0x10)
 								{
-									sprintf_s(val_char_2, 40, "Bx R%02d", (cpu_Instr_ARM_2 & 0xF));
+									sprintf_s(val_char_2, 40, "Bx R%02d", (cpu_Instr_2 & 0xF));
 									return std::string(val_char_2);
 								}
 
-								if (((cpu_Instr_ARM_2 >> 21) & 1) == 1)
+								if (((cpu_Instr_2 >> 21) & 1) == 1)
 								{
-									if (((cpu_Instr_ARM_2 >> 22) & 1) == 1)
+									if (((cpu_Instr_2 >> 22) & 1) == 1)
 									{
-										sprintf_s(val_char_2, 40, "MSR SPSR, mask:%02d, ", ((cpu_Instr_ARM_2 >> 16) & 0xF));
+										sprintf_s(val_char_2, 40, "MSR SPSR, mask:%02d, ", ((cpu_Instr_2 >> 16) & 0xF));
 										ret.append(std::string(val_char_2));
 									}
 									else
 									{
-										sprintf_s(val_char_2, 40, "MSR CPSR, mask:%02d, ", ((cpu_Instr_ARM_2 >> 16) & 0xF));
+										sprintf_s(val_char_2, 40, "MSR CPSR, mask:%02d, ", ((cpu_Instr_2 >> 16) & 0xF));
 										ret.append(std::string(val_char_2));
 									}
 								}
 								else
 								{
-									if (((cpu_Instr_ARM_2 >> 22) & 1) == 1)
+									if (((cpu_Instr_2 >> 22) & 1) == 1)
 									{
-										sprintf_s(val_char_2, 40, "MRS R%02d, SPSR", ((cpu_Instr_ARM_2 >> 12) & 0xF));
+										sprintf_s(val_char_2, 40, "MRS R%02d, SPSR", ((cpu_Instr_2 >> 12) & 0xF));
 										return std::string(val_char_2);
 									}
 									else
 									{
-										sprintf_s(val_char_2, 40, "MRS R%02d, CPSR", ((cpu_Instr_ARM_2 >> 12) & 0xF));
+										sprintf_s(val_char_2, 40, "MRS R%02d, CPSR", ((cpu_Instr_2 >> 12) & 0xF));
 										return std::string(val_char_2);
 									}
 								}
@@ -2726,22 +2712,22 @@ namespace GBAHawk
 							case 0xF: ret.append("MVN "); break;
 						}
 
-						if ((((cpu_Instr_ARM_2 >> 21) & 0xF) == 0x9) || (((cpu_Instr_ARM_2 >> 21) & 0xF) == 0xB))
+						if ((((cpu_Instr_2 >> 21) & 0xF) == 0x9) || (((cpu_Instr_2 >> 21) & 0xF) == 0xB))
 						{
 							// nothing to append
 						}
 						else
 						{
 							ret.append("(no flags) ");
-							sprintf_s(val_char_2, 40, "R%02d, R%02d, ", ((cpu_Instr_ARM_2 >> 12) & 0xF), ((cpu_Instr_ARM_2 >> 16) & 0xF));
+							sprintf_s(val_char_2, 40, "R%02d, R%02d, ", ((cpu_Instr_2 >> 12) & 0xF), ((cpu_Instr_2 >> 16) & 0xF));
 							ret.append(std::string(val_char_2));
 						}
 					}
 
-					sprintf_s(val_char_2, 40, "(R%02d ", (cpu_Instr_ARM_2 & 0xF));
+					sprintf_s(val_char_2, 40, "(R%02d ", (cpu_Instr_2 & 0xF));
 					ret.append(std::string(val_char_2));
 
-					switch ((cpu_Instr_ARM_2 >> 5) & 3)
+					switch ((cpu_Instr_2 >> 5) & 3)
 					{
 						case 0:         // LSL
 							ret.append("<< ");
@@ -2760,16 +2746,16 @@ namespace GBAHawk
 						break;
 					}
 
-					if ((cpu_Instr_ARM_2 & 0x10) == 0x0)
+					if ((cpu_Instr_2 & 0x10) == 0x0)
 					{
 						// immediate shift
-						sprintf_s(val_char_2, 40, "%2X)", ((cpu_Instr_ARM_2 >> 7) & 0x1F));
+						sprintf_s(val_char_2, 40, "%2X)", ((cpu_Instr_2 >> 7) & 0x1F));
 						ret.append(std::string(val_char_2));
 					}
 					else
 					{
 						// register shift
-						sprintf_s(val_char_2, 40, "R%02d & FF)", ((cpu_Instr_ARM_2 >> 8) & 0xF));
+						sprintf_s(val_char_2, 40, "R%02d & FF)", ((cpu_Instr_2 >> 8) & 0xF));
 						ret.append(std::string(val_char_2));
 					}
 
@@ -2779,10 +2765,10 @@ namespace GBAHawk
 
 			case 1:
 				// ALU ops
-				if ((cpu_Instr_ARM_2 & 0x100000) == 0x100000)
+				if ((cpu_Instr_2 & 0x100000) == 0x100000)
 				{
 					// update flags
-					switch ((cpu_Instr_ARM_2 >> 21) & 0xF)
+					switch ((cpu_Instr_2 >> 21) & 0xF)
 					{
 						case 0x0: ret.append("AND "); break;
 						case 0x1: ret.append("EOR "); break;
@@ -2802,13 +2788,13 @@ namespace GBAHawk
 						case 0xF: ret.append("MVN "); break;
 					}
 					sprintf_s(val_char_2, 40, "R%02d, R%02d, (%2X >> %2X)",
-							((cpu_Instr_ARM_2 >> 12) & 0xF), ((cpu_Instr_ARM_2 >> 16) & 0xF), (cpu_Instr_ARM_2 & 0xFF), ((cpu_Instr_ARM_2 >> 7) & 0x1E));
+							((cpu_Instr_2 >> 12) & 0xF), ((cpu_Instr_2 >> 16) & 0xF), (cpu_Instr_2 & 0xFF), ((cpu_Instr_2 >> 7) & 0x1E));
 					ret.append(std::string(val_char_2));
 				}
 				else
 				{
 					// don't update flags
-					switch ((cpu_Instr_ARM_2 >> 21) & 0xF)
+					switch ((cpu_Instr_2 >> 21) & 0xF)
 					{
 						case 0x0: ret.append("AND "); break;
 						case 0x1: ret.append("EOR "); break;
@@ -2820,19 +2806,19 @@ namespace GBAHawk
 						case 0x7: ret.append("RSC "); break;
 						case 0x8:
 							sprintf_s(val_char_2, 40, "MSR GLCH, mask:%02d, (%2X >> %2X)",
-								((cpu_Instr_ARM_2 >> 16) & 0xF), ((cpu_Instr_ARM_2 >> 16) & 0xF), ((cpu_Instr_ARM_2 >> 7) & 0x1E));
+								((cpu_Instr_2 >> 16) & 0xF), ((cpu_Instr_2 >> 16) & 0xF), ((cpu_Instr_2 >> 7) & 0x1E));
 							return std::string(val_char_2);
 						case 0x9:
 							sprintf_s(val_char_2, 40, "MSR CPSR, mask:%02d, (%2X >> %2X)",
-									((cpu_Instr_ARM_2 >> 16) & 0xF), ((cpu_Instr_ARM_2 >> 16) & 0xF), ((cpu_Instr_ARM_2 >> 7) & 0x1E));
+									((cpu_Instr_2 >> 16) & 0xF), ((cpu_Instr_2 >> 16) & 0xF), ((cpu_Instr_2 >> 7) & 0x1E));
 							return std::string(val_char_2);
 						case 0xA:
 							sprintf_s(val_char_2, 40, "MSR GLCH, mask:%02d, (%2X >> %2X)",
-								((cpu_Instr_ARM_2 >> 16) & 0xF), ((cpu_Instr_ARM_2 >> 16) & 0xF), ((cpu_Instr_ARM_2 >> 7) & 0x1E));
+								((cpu_Instr_2 >> 16) & 0xF), ((cpu_Instr_2 >> 16) & 0xF), ((cpu_Instr_2 >> 7) & 0x1E));
 							return std::string(val_char_2);
 						case 0xB:
 							sprintf_s(val_char_2, 40, "MSR SPSR, mask:%02d, (%2X >> %2X)",
-									((cpu_Instr_ARM_2 >> 16) & 0xF), ((cpu_Instr_ARM_2 >> 16) & 0xF), ((cpu_Instr_ARM_2 >> 7) & 0x1E)); 
+									((cpu_Instr_2 >> 16) & 0xF), ((cpu_Instr_2 >> 16) & 0xF), ((cpu_Instr_2 >> 7) & 0x1E)); 
 							return std::string(val_char_2);
 						case 0xC: ret.append("ORR "); break;
 						case 0xD: ret.append("MOV "); break;
@@ -2841,117 +2827,117 @@ namespace GBAHawk
 					}
 					ret.append("(no flags) ");
 					sprintf_s(val_char_2, 40, "R%02d, R%02d, (%2X >> %2X)",
-							((cpu_Instr_ARM_2 >> 12) & 0xF), ((cpu_Instr_ARM_2 >> 16) & 0xF), (cpu_Instr_ARM_2 & 0xFF), ((cpu_Instr_ARM_2 >> 7) & 0x1E));
+							((cpu_Instr_2 >> 12) & 0xF), ((cpu_Instr_2 >> 16) & 0xF), (cpu_Instr_2 & 0xFF), ((cpu_Instr_2 >> 7) & 0x1E));
 					ret.append(std::string(val_char_2));
 				}
 				return ret;
 
 			case 2:
 				// load / store immediate offset
-				if ((cpu_Instr_ARM_2 & 0x100000) == 0x100000)
+				if ((cpu_Instr_2 & 0x100000) == 0x100000)
 				{
-					if ((cpu_Instr_ARM_2 & 0x400000) == 0x400000)
+					if ((cpu_Instr_2 & 0x400000) == 0x400000)
 					{
-						sprintf_s(val_char_2, 40, "LDB R%02d, (R%02d, %3X)", ((cpu_Instr_ARM_2 >> 12) & 0xF), ((cpu_Instr_ARM_2 >> 16) & 0xF), (cpu_Instr_ARM_2 & 0xFFF));
+						sprintf_s(val_char_2, 40, "LDB R%02d, (R%02d, %3X)", ((cpu_Instr_2 >> 12) & 0xF), ((cpu_Instr_2 >> 16) & 0xF), (cpu_Instr_2 & 0xFFF));
 					}
 					else
 					{
-						sprintf_s(val_char_2, 40, "LD R%02d, (R%02d, %3X)", ((cpu_Instr_ARM_2 >> 12) & 0xF), ((cpu_Instr_ARM_2 >> 16) & 0xF), (cpu_Instr_ARM_2 & 0xFFF));
+						sprintf_s(val_char_2, 40, "LD R%02d, (R%02d, %3X)", ((cpu_Instr_2 >> 12) & 0xF), ((cpu_Instr_2 >> 16) & 0xF), (cpu_Instr_2 & 0xFFF));
 					}
 				}
 				else
 				{
-					if ((cpu_Instr_ARM_2 & 0x400000) == 0x400000)
+					if ((cpu_Instr_2 & 0x400000) == 0x400000)
 					{
-						sprintf_s(val_char_2, 40, "STB (R%02d, %3X), R%02d", ((cpu_Instr_ARM_2 >> 16) & 0xF), (cpu_Instr_ARM_2 & 0xFFF), ((cpu_Instr_ARM_2 >> 12) & 0xF));
+						sprintf_s(val_char_2, 40, "STB (R%02d, %3X), R%02d", ((cpu_Instr_2 >> 16) & 0xF), (cpu_Instr_2 & 0xFFF), ((cpu_Instr_2 >> 12) & 0xF));
 					}
 					else
 					{
-						sprintf_s(val_char_2, 40, "ST (R%02d, %3X), R%02d", ((cpu_Instr_ARM_2 >> 16) & 0xF), (cpu_Instr_ARM_2 & 0xFFF), ((cpu_Instr_ARM_2 >> 12) & 0xF));
+						sprintf_s(val_char_2, 40, "ST (R%02d, %3X), R%02d", ((cpu_Instr_2 >> 16) & 0xF), (cpu_Instr_2 & 0xFFF), ((cpu_Instr_2 >> 12) & 0xF));
 					}
 				}
 
 				return std::string(val_char_2);
 
 			case 3:
-				if ((cpu_Instr_ARM_2 & 0x10) == 0)
+				if ((cpu_Instr_2 & 0x10) == 0)
 				{
 					// load / store register offset
-					if ((cpu_Instr_ARM_2 & 0x100000) == 0x100000)
+					if ((cpu_Instr_2 & 0x100000) == 0x100000)
 					{
-						if ((cpu_Instr_ARM_2 & 0x400000) == 0x400000)
+						if ((cpu_Instr_2 & 0x400000) == 0x400000)
 						{
-							switch ((cpu_Instr_ARM_2 >> 5) & 3)
+							switch ((cpu_Instr_2 >> 5) & 3)
 							{
 								case 0:         // LSL
 									sprintf_s(val_char_2, 40, "LDB R%02d, (R%02d, R%02d << %2X)",
-										((cpu_Instr_ARM_2 >> 12) & 0xF), ((cpu_Instr_ARM_2 >> 16) & 0xF), (cpu_Instr_ARM_2 & 0xF), ((cpu_Instr_ARM_2 >> 7) & 0x1F)); break;
+										((cpu_Instr_2 >> 12) & 0xF), ((cpu_Instr_2 >> 16) & 0xF), (cpu_Instr_2 & 0xF), ((cpu_Instr_2 >> 7) & 0x1F)); break;
 								case 1:         // LSR
 									sprintf_s(val_char_2, 40, "LDB R%02d, (R%02d, R%02d >> %2X)",
-										((cpu_Instr_ARM_2 >> 12) & 0xF), ((cpu_Instr_ARM_2 >> 16) & 0xF), (cpu_Instr_ARM_2 & 0xF), ((cpu_Instr_ARM_2 >> 7) & 0x1F)); break;
+										((cpu_Instr_2 >> 12) & 0xF), ((cpu_Instr_2 >> 16) & 0xF), (cpu_Instr_2 & 0xF), ((cpu_Instr_2 >> 7) & 0x1F)); break;
 								case 2:         // ASR
 									sprintf_s(val_char_2, 40, "LDB R%02d, (R%02d, R%02d ASR %2X)",
-										((cpu_Instr_ARM_2 >> 12) & 0xF), ((cpu_Instr_ARM_2 >> 16) & 0xF), (cpu_Instr_ARM_2 & 0xF), ((cpu_Instr_ARM_2 >> 7) & 0x1F)); break;
+										((cpu_Instr_2 >> 12) & 0xF), ((cpu_Instr_2 >> 16) & 0xF), (cpu_Instr_2 & 0xF), ((cpu_Instr_2 >> 7) & 0x1F)); break;
 								case 3:         // RRX
 									sprintf_s(val_char_2, 40, "LDB R%02d, (R%02d, R%02d RRX %2X)",
-										((cpu_Instr_ARM_2 >> 12) & 0xF), ((cpu_Instr_ARM_2 >> 16) & 0xF), (cpu_Instr_ARM_2 & 0xF), ((cpu_Instr_ARM_2 >> 7) & 0x1F)); break;
+										((cpu_Instr_2 >> 12) & 0xF), ((cpu_Instr_2 >> 16) & 0xF), (cpu_Instr_2 & 0xF), ((cpu_Instr_2 >> 7) & 0x1F)); break;
 							}
 						}
 						else
 						{
-							switch ((cpu_Instr_ARM_2 >> 5) & 3)
+							switch ((cpu_Instr_2 >> 5) & 3)
 							{
 								case 0:         // LSL
 									sprintf_s(val_char_2, 40, "LD R%02d, (R%02d, R%02d << %2X)",
-										((cpu_Instr_ARM_2 >> 12) & 0xF), ((cpu_Instr_ARM_2 >> 16) & 0xF), (cpu_Instr_ARM_2 & 0xF), ((cpu_Instr_ARM_2 >> 7) & 0x1F)); break;
+										((cpu_Instr_2 >> 12) & 0xF), ((cpu_Instr_2 >> 16) & 0xF), (cpu_Instr_2 & 0xF), ((cpu_Instr_2 >> 7) & 0x1F)); break;
 								case 1:         // LSR
 									sprintf_s(val_char_2, 40, "LD R%02d, (R%02d, R%02d >> %2X)",
-										((cpu_Instr_ARM_2 >> 12) & 0xF), ((cpu_Instr_ARM_2 >> 16) & 0xF), (cpu_Instr_ARM_2 & 0xF), ((cpu_Instr_ARM_2 >> 7) & 0x1F)); break;
+										((cpu_Instr_2 >> 12) & 0xF), ((cpu_Instr_2 >> 16) & 0xF), (cpu_Instr_2 & 0xF), ((cpu_Instr_2 >> 7) & 0x1F)); break;
 								case 2:         // ASR
 									sprintf_s(val_char_2, 40, "LD R%02d, (R%02d, R%02d ASR %2X)",
-										((cpu_Instr_ARM_2 >> 12) & 0xF), ((cpu_Instr_ARM_2 >> 16) & 0xF), (cpu_Instr_ARM_2 & 0xF), ((cpu_Instr_ARM_2 >> 7) & 0x1F)); break;
+										((cpu_Instr_2 >> 12) & 0xF), ((cpu_Instr_2 >> 16) & 0xF), (cpu_Instr_2 & 0xF), ((cpu_Instr_2 >> 7) & 0x1F)); break;
 								case 3:         // RRX
 									sprintf_s(val_char_2, 40, "LD R%02d, (R%02d, R%02d RRX %2X)",
-										((cpu_Instr_ARM_2 >> 12) & 0xF), ((cpu_Instr_ARM_2 >> 16) & 0xF), (cpu_Instr_ARM_2 & 0xF), ((cpu_Instr_ARM_2 >> 7) & 0x1F)); break;
+										((cpu_Instr_2 >> 12) & 0xF), ((cpu_Instr_2 >> 16) & 0xF), (cpu_Instr_2 & 0xF), ((cpu_Instr_2 >> 7) & 0x1F)); break;
 							}
 						}
 					}
 					else
 					{
-						if ((cpu_Instr_ARM_2 & 0x400000) == 0x400000)
+						if ((cpu_Instr_2 & 0x400000) == 0x400000)
 						{
-							switch ((cpu_Instr_ARM_2 >> 5) & 3)
+							switch ((cpu_Instr_2 >> 5) & 3)
 							{
 								case 0:         // LSL
 									sprintf_s(val_char_2, 40, "STB (R%02d, R%02d << %2X), R%02d",
-										((cpu_Instr_ARM_2 >> 16) & 0xF), (cpu_Instr_ARM_2 & 0xF), ((cpu_Instr_ARM_2 >> 7) & 0x1F), ((cpu_Instr_ARM_2 >> 12) & 0xF)); break;
+										((cpu_Instr_2 >> 16) & 0xF), (cpu_Instr_2 & 0xF), ((cpu_Instr_2 >> 7) & 0x1F), ((cpu_Instr_2 >> 12) & 0xF)); break;
 								case 1:         // LSR
 									sprintf_s(val_char_2, 40, "STB (R%02d, R%02d >> %2X), R%02d",
-										((cpu_Instr_ARM_2 >> 16) & 0xF), (cpu_Instr_ARM_2 & 0xF), ((cpu_Instr_ARM_2 >> 7) & 0x1F), ((cpu_Instr_ARM_2 >> 12) & 0xF)); break;
+										((cpu_Instr_2 >> 16) & 0xF), (cpu_Instr_2 & 0xF), ((cpu_Instr_2 >> 7) & 0x1F), ((cpu_Instr_2 >> 12) & 0xF)); break;
 								case 2:         // ASR
 									sprintf_s(val_char_2, 40, "STB (R%02d, R%02d ASR %2X), R%02d",
-										((cpu_Instr_ARM_2 >> 16) & 0xF), (cpu_Instr_ARM_2 & 0xF), ((cpu_Instr_ARM_2 >> 7) & 0x1F), ((cpu_Instr_ARM_2 >> 12) & 0xF)); break;
+										((cpu_Instr_2 >> 16) & 0xF), (cpu_Instr_2 & 0xF), ((cpu_Instr_2 >> 7) & 0x1F), ((cpu_Instr_2 >> 12) & 0xF)); break;
 								case 3:         // RRX
 									sprintf_s(val_char_2, 40, "STB (R%02d, R%02d RRX %2X), R%02d",
-										((cpu_Instr_ARM_2 >> 16) & 0xF), (cpu_Instr_ARM_2 & 0xF), ((cpu_Instr_ARM_2 >> 7) & 0x1F), ((cpu_Instr_ARM_2 >> 12) & 0xF)); break;
+										((cpu_Instr_2 >> 16) & 0xF), (cpu_Instr_2 & 0xF), ((cpu_Instr_2 >> 7) & 0x1F), ((cpu_Instr_2 >> 12) & 0xF)); break;
 							}
 						}
 						else
 						{
-							switch ((cpu_Instr_ARM_2 >> 5) & 3)
+							switch ((cpu_Instr_2 >> 5) & 3)
 							{
 								case 0:         // LSL
 									sprintf_s(val_char_2, 40, "ST (R%02d, R%02d << %2X), R%02d",
-										((cpu_Instr_ARM_2 >> 16) & 0xF), (cpu_Instr_ARM_2 & 0xF), ((cpu_Instr_ARM_2 >> 7) & 0x1F), ((cpu_Instr_ARM_2 >> 12) & 0xF)); break;
+										((cpu_Instr_2 >> 16) & 0xF), (cpu_Instr_2 & 0xF), ((cpu_Instr_2 >> 7) & 0x1F), ((cpu_Instr_2 >> 12) & 0xF)); break;
 								case 1:         // LSR
 									sprintf_s(val_char_2, 40, "ST (R%02d, R%02d >> %2X), R%02d",
-										((cpu_Instr_ARM_2 >> 16) & 0xF), (cpu_Instr_ARM_2 & 0xF), ((cpu_Instr_ARM_2 >> 7) & 0x1F), ((cpu_Instr_ARM_2 >> 12) & 0xF)); break;
+										((cpu_Instr_2 >> 16) & 0xF), (cpu_Instr_2 & 0xF), ((cpu_Instr_2 >> 7) & 0x1F), ((cpu_Instr_2 >> 12) & 0xF)); break;
 								case 2:         // ASR
 									sprintf_s(val_char_2, 40, "ST (R%02d, R%02d ASR %2X), R%02d",
-										((cpu_Instr_ARM_2 >> 16) & 0xF), (cpu_Instr_ARM_2 & 0xF), ((cpu_Instr_ARM_2 >> 7) & 0x1F), ((cpu_Instr_ARM_2 >> 12) & 0xF)); break;
+										((cpu_Instr_2 >> 16) & 0xF), (cpu_Instr_2 & 0xF), ((cpu_Instr_2 >> 7) & 0x1F), ((cpu_Instr_2 >> 12) & 0xF)); break;
 								case 3:         // RRX
 									sprintf_s(val_char_2, 40, "ST (R%02d, R%02d RRX %2X), R%02d",
-										((cpu_Instr_ARM_2 >> 16) & 0xF), (cpu_Instr_ARM_2 & 0xF), ((cpu_Instr_ARM_2 >> 7) & 0x1F), ((cpu_Instr_ARM_2 >> 12) & 0xF)); break;
+										((cpu_Instr_2 >> 16) & 0xF), (cpu_Instr_2 & 0xF), ((cpu_Instr_2 >> 7) & 0x1F), ((cpu_Instr_2 >> 12) & 0xF)); break;
 							}
 						}
 					}
@@ -2967,28 +2953,28 @@ namespace GBAHawk
 
 			case 4:
 				// block transfer
-				if ((cpu_Instr_ARM_2 & 0x100000) == 0x100000)
+				if ((cpu_Instr_2 & 0x100000) == 0x100000)
 				{
 					// user mode
-					if ((cpu_Instr_ARM_2 & 0x400000) == 0x400000)
+					if ((cpu_Instr_2 & 0x400000) == 0x400000)
 					{
-						sprintf_s(val_char_2, 40, "LDMU %8X regs:%4X", cpu_Regs[((cpu_Instr_ARM_2 >> 16) & 0xF)], (cpu_Instr_ARM_2 & 0xFFFF));
+						sprintf_s(val_char_2, 40, "LDMU %8X regs:%4X", cpu_Regs[((cpu_Instr_2 >> 16) & 0xF)], (cpu_Instr_2 & 0xFFFF));
 					}
 					else
 					{
-						sprintf_s(val_char_2, 40, "LDM %8X regs:%4X", cpu_Regs[((cpu_Instr_ARM_2 >> 16) & 0xF)], (cpu_Instr_ARM_2 & 0xFFFF));
+						sprintf_s(val_char_2, 40, "LDM %8X regs:%4X", cpu_Regs[((cpu_Instr_2 >> 16) & 0xF)], (cpu_Instr_2 & 0xFFFF));
 					}
 				}
 				else
 				{
 					// user mode
-					if ((cpu_Instr_ARM_2 & 0x400000) == 0x400000)
+					if ((cpu_Instr_2 & 0x400000) == 0x400000)
 					{
-						sprintf_s(val_char_2, 40, "STMU %8X regs:%4X", cpu_Regs[((cpu_Instr_ARM_2 >> 16) & 0xF)], (cpu_Instr_ARM_2 & 0xFFFF));
+						sprintf_s(val_char_2, 40, "STMU %8X regs:%4X", cpu_Regs[((cpu_Instr_2 >> 16) & 0xF)], (cpu_Instr_2 & 0xFFFF));
 					}
 					else
 					{
-						sprintf_s(val_char_2, 40, "STM %8X regs:%4X", cpu_Regs[((cpu_Instr_ARM_2 >> 16) & 0xF)], (cpu_Instr_ARM_2 & 0xFFFF));
+						sprintf_s(val_char_2, 40, "STM %8X regs:%4X", cpu_Regs[((cpu_Instr_2 >> 16) & 0xF)], (cpu_Instr_2 & 0xFFFF));
 					}
 				}
 
@@ -2996,29 +2982,29 @@ namespace GBAHawk
 
 			case 5:
 				// branch
-				if ((cpu_Instr_ARM_2 & 0x1000000) == 0x1000000)
+				if ((cpu_Instr_2 & 0x1000000) == 0x1000000)
 				{
 					// Link if link bit set
 					// offset is signed
-					if ((cpu_Instr_ARM_2 & 0x800000) == 0x800000)
+					if ((cpu_Instr_2 & 0x800000) == 0x800000)
 					{
-						sprintf_s(val_char_2, 40, "BL %8X", (((cpu_Instr_ARM_2 & 0xFFFFFF) << 2) | 0xFC000000));
+						sprintf_s(val_char_2, 40, "BL %8X", (((cpu_Instr_2 & 0xFFFFFF) << 2) | 0xFC000000));
 					}
 					else
 					{
-						sprintf_s(val_char_2, 40, "BL %8X", ((cpu_Instr_ARM_2 & 0xFFFFFF) << 2));
+						sprintf_s(val_char_2, 40, "BL %8X", ((cpu_Instr_2 & 0xFFFFFF) << 2));
 					}
 				}
 				else
 				{
 					// offset is signed
-					if ((cpu_Instr_ARM_2 & 0x800000) == 0x800000)
+					if ((cpu_Instr_2 & 0x800000) == 0x800000)
 					{
-						sprintf_s(val_char_2, 40, "B %8X", (((cpu_Instr_ARM_2 & 0xFFFFFF) << 2) | 0xFC000000));
+						sprintf_s(val_char_2, 40, "B %8X", (((cpu_Instr_2 & 0xFFFFFF) << 2) | 0xFC000000));
 					}
 					else
 					{
-						sprintf_s(val_char_2, 40, "B %8X", ((cpu_Instr_ARM_2 & 0xFFFFFF) << 2));
+						sprintf_s(val_char_2, 40, "B %8X", ((cpu_Instr_2 & 0xFFFFFF) << 2));
 					}
 				}
 
@@ -3029,7 +3015,7 @@ namespace GBAHawk
 				return "Undefined";
 
 			case 7:
-				if ((cpu_Instr_ARM_2 & 0x1000000) == 0x1000000)
+				if ((cpu_Instr_2 & 0x1000000) == 0x1000000)
 				{
 					// software interrupt
 					return "SWI";
@@ -3037,19 +3023,19 @@ namespace GBAHawk
 				else
 				{
 					// Coprocessor Instruction (treat as Undefined Opcode Exception unless it is mrc / mcr to cp14)
-					if ((cpu_Instr_ARM_2 & 0x10) == 0x10)
+					if ((cpu_Instr_2 & 0x10) == 0x10)
 					{
 						// only cp14 responds
-						if ((cpu_Instr_ARM_2 & 0xF00) == 0xE00)
+						if ((cpu_Instr_2 & 0xF00) == 0xE00)
 						{
 							// MRC load, MCR store
-							if ((cpu_Instr_ARM_2 & 0x100000) == 0x100000)
+							if ((cpu_Instr_2 & 0x100000) == 0x100000)
 							{
-								sprintf_s(val_char_2, 40, "MRC 14 R%02d", (cpu_Instr_ARM_2 >> 12) & 0xF);
+								sprintf_s(val_char_2, 40, "MRC 14 R%02d", (cpu_Instr_2 >> 12) & 0xF);
 							}
 							else
 							{
-								sprintf_s(val_char_2, 40, "MCR 14 R%02d", (cpu_Instr_ARM_2 >> 12) & 0xF);
+								sprintf_s(val_char_2, 40, "MCR 14 R%02d", (cpu_Instr_2 >> 12) & 0xF);
 							}
 
 							return std::string(val_char_2);
@@ -3073,47 +3059,47 @@ namespace GBAHawk
 		{
 			val_char_2 = replacer;
 			
-			switch ((cpu_Instr_TMB_2 >> 13) & 7)
+			switch ((cpu_Instr_2 >> 13) & 7)
 			{
 			case 0:
 				// shift / add / sub
-				if ((cpu_Instr_TMB_2 & 0x1800) == 0x1800)
+				if ((cpu_Instr_2 & 0x1800) == 0x1800)
 				{
-					if ((cpu_Instr_TMB_2 & 0x200) == 0x200)
+					if ((cpu_Instr_2 & 0x200) == 0x200)
 					{
-						if ((cpu_Instr_TMB_2 & 0x400) == 0x400)
+						if ((cpu_Instr_2 & 0x400) == 0x400)
 						{
-							sprintf_s(val_char_2, 40, "SUB R%02d = R%02d - %2X", (cpu_Instr_TMB_2 & 7), ((cpu_Instr_TMB_2 >> 3) & 7), ((cpu_Instr_TMB_2 >> 6) & 0x7));
+							sprintf_s(val_char_2, 40, "SUB R%02d = R%02d - %2X", (cpu_Instr_2 & 7), ((cpu_Instr_2 >> 3) & 7), ((cpu_Instr_2 >> 6) & 0x7));
 						}
 						else
 						{
-							sprintf_s(val_char_2, 40, "SUB R%02d = R%02d - R%02d", (cpu_Instr_TMB_2 & 7), ((cpu_Instr_TMB_2 >> 3) & 7), ((cpu_Instr_TMB_2 >> 6) & 7));
+							sprintf_s(val_char_2, 40, "SUB R%02d = R%02d - R%02d", (cpu_Instr_2 & 7), ((cpu_Instr_2 >> 3) & 7), ((cpu_Instr_2 >> 6) & 7));
 						}
 					}
 					else
 					{
-						if ((cpu_Instr_TMB_2 & 0x400) == 0x400)
+						if ((cpu_Instr_2 & 0x400) == 0x400)
 						{
-							sprintf_s(val_char_2, 40, "ADD R%02d = R%02d + %2X", (cpu_Instr_TMB_2 & 7), ((cpu_Instr_TMB_2 >> 3) & 7), ((cpu_Instr_TMB_2 >> 6) & 0x7));
+							sprintf_s(val_char_2, 40, "ADD R%02d = R%02d + %2X", (cpu_Instr_2 & 7), ((cpu_Instr_2 >> 3) & 7), ((cpu_Instr_2 >> 6) & 0x7));
 						}
 						else
 						{
-							sprintf_s(val_char_2, 40, "ADD R%02d = R%02d + R%02d", (cpu_Instr_TMB_2 & 7), ((cpu_Instr_TMB_2 >> 3) & 7), ((cpu_Instr_TMB_2 >> 6) & 7));
+							sprintf_s(val_char_2, 40, "ADD R%02d = R%02d + R%02d", (cpu_Instr_2 & 7), ((cpu_Instr_2 >> 3) & 7), ((cpu_Instr_2 >> 6) & 7));
 						}
 					}
 				}
 				else
 				{
-					switch ((cpu_Instr_TMB_2 >> 11) & 0x3)
+					switch ((cpu_Instr_2 >> 11) & 0x3)
 					{
 					case 0:
-						sprintf_s(val_char_2, 40, "LSL IMM R%02d = R%02d << %2X", (cpu_Instr_TMB_2 & 7), ((cpu_Instr_TMB_2 >> 3) & 7), ((cpu_Instr_TMB_2 >> 6) & 0x1F)); break;
+						sprintf_s(val_char_2, 40, "LSL IMM R%02d = R%02d << %2X", (cpu_Instr_2 & 7), ((cpu_Instr_2 >> 3) & 7), ((cpu_Instr_2 >> 6) & 0x1F)); break;
 
 					case 1:
-						sprintf_s(val_char_2, 40, "LSR IMM R%02d = R%02d >> %2X", (cpu_Instr_TMB_2 & 7), ((cpu_Instr_TMB_2 >> 3) & 7), ((cpu_Instr_TMB_2 >> 6) & 0x1F)); break;
+						sprintf_s(val_char_2, 40, "LSR IMM R%02d = R%02d >> %2X", (cpu_Instr_2 & 7), ((cpu_Instr_2 >> 3) & 7), ((cpu_Instr_2 >> 6) & 0x1F)); break;
 
 					case 2:
-						sprintf_s(val_char_2, 40, "ROR IMM R%02d = R%02d >> %2X", (cpu_Instr_TMB_2 & 7), ((cpu_Instr_TMB_2 >> 3) & 7), ((cpu_Instr_TMB_2 >> 6) & 0x1F)); break;
+						sprintf_s(val_char_2, 40, "ROR IMM R%02d = R%02d >> %2X", (cpu_Instr_2 & 7), ((cpu_Instr_2 >> 3) & 7), ((cpu_Instr_2 >> 6) & 0x1F)); break;
 					}
 				}
 
@@ -3121,49 +3107,49 @@ namespace GBAHawk
 
 			case 1:
 				// data ops (immedaite)
-				switch ((cpu_Instr_TMB_2 >> 11) & 3)
+				switch ((cpu_Instr_2 >> 11) & 3)
 				{
 					case 0:         // MOV
-						sprintf_s(val_char_2, 40, "MOV IMM R%02d, %2X", ((cpu_Instr_TMB_2 >> 8) & 7), (cpu_Instr_TMB_2 & 0xFF)); break;
+						sprintf_s(val_char_2, 40, "MOV IMM R%02d, %2X", ((cpu_Instr_2 >> 8) & 7), (cpu_Instr_2 & 0xFF)); break;
 
 					case 1:         // CMP
-						sprintf_s(val_char_2, 40, "CMP IMM R%02d, %2X", ((cpu_Instr_TMB_2 >> 8) & 7), (cpu_Instr_TMB_2 & 0xFF)); break;
+						sprintf_s(val_char_2, 40, "CMP IMM R%02d, %2X", ((cpu_Instr_2 >> 8) & 7), (cpu_Instr_2 & 0xFF)); break;
 
 					case 2:         // ADD
-						sprintf_s(val_char_2, 40, "ADD IMM R%02d, %2X", ((cpu_Instr_TMB_2 >> 8) & 7), (cpu_Instr_TMB_2 & 0xFF)); break;
+						sprintf_s(val_char_2, 40, "ADD IMM R%02d, %2X", ((cpu_Instr_2 >> 8) & 7), (cpu_Instr_2 & 0xFF)); break;
 
 					case 3:         // SUB
-						sprintf_s(val_char_2, 40, "SUB IMM R%02d, %2X", ((cpu_Instr_TMB_2 >> 8) & 7), (cpu_Instr_TMB_2 & 0xFF)); break;
+						sprintf_s(val_char_2, 40, "SUB IMM R%02d, %2X", ((cpu_Instr_2 >> 8) & 7), (cpu_Instr_2 & 0xFF)); break;
 				}
 
 				return std::string(val_char_2);
 
 			case 2:
-				if ((cpu_Instr_TMB_2 & 0x1000) == 0x0)
+				if ((cpu_Instr_2 & 0x1000) == 0x0)
 				{
-					if ((cpu_Instr_TMB_2 & 0x800) == 0x0)
+					if ((cpu_Instr_2 & 0x800) == 0x0)
 					{
-						if ((cpu_Instr_TMB_2 & 0x400) == 0x0)
+						if ((cpu_Instr_2 & 0x400) == 0x0)
 						{
 							// ALU Ops
-							switch ((cpu_Instr_TMB_2 >> 6) & 0xF)
+							switch ((cpu_Instr_2 >> 6) & 0xF)
 							{
-								case 0x0: sprintf_s(val_char_2, 40, "AND R%02d, R%02d", (cpu_Instr_TMB_2 & 7), ((cpu_Instr_TMB_2 >> 3) & 7)); break;
-								case 0x1: sprintf_s(val_char_2, 40, "EOR R%02d, R%02d", (cpu_Instr_TMB_2 & 7), ((cpu_Instr_TMB_2 >> 3) & 7)); break;
-								case 0x2: sprintf_s(val_char_2, 40, "LSL R%02d, R%02d", (cpu_Instr_TMB_2 & 7), ((cpu_Instr_TMB_2 >> 3) & 7)); break;
-								case 0x3: sprintf_s(val_char_2, 40, "LSR R%02d, R%02d", (cpu_Instr_TMB_2 & 7), ((cpu_Instr_TMB_2 >> 3) & 7)); break;
-								case 0x4: sprintf_s(val_char_2, 40, "ASR R%02d, R%02d", (cpu_Instr_TMB_2 & 7), ((cpu_Instr_TMB_2 >> 3) & 7)); break;
-								case 0x5: sprintf_s(val_char_2, 40, "ADC R%02d, R%02d", (cpu_Instr_TMB_2 & 7), ((cpu_Instr_TMB_2 >> 3) & 7)); break;
-								case 0x6: sprintf_s(val_char_2, 40, "SBC R%02d, R%02d", (cpu_Instr_TMB_2 & 7), ((cpu_Instr_TMB_2 >> 3) & 7)); break;
-								case 0x7: sprintf_s(val_char_2, 40, "ROR R%02d, R%02d", (cpu_Instr_TMB_2 & 7), ((cpu_Instr_TMB_2 >> 3) & 7)); break;
-								case 0x8: sprintf_s(val_char_2, 40, "TST R%02d, R%02d", (cpu_Instr_TMB_2 & 7), ((cpu_Instr_TMB_2 >> 3) & 7)); break;
-								case 0x9: sprintf_s(val_char_2, 40, "NEG R%02d, R%02d", (cpu_Instr_TMB_2 & 7), ((cpu_Instr_TMB_2 >> 3) & 7)); break;
-								case 0xA: sprintf_s(val_char_2, 40, "CMP R%02d, R%02d", (cpu_Instr_TMB_2 & 7), ((cpu_Instr_TMB_2 >> 3) & 7)); break;
-								case 0xB: sprintf_s(val_char_2, 40, "CMN R%02d, R%02d", (cpu_Instr_TMB_2 & 7), ((cpu_Instr_TMB_2 >> 3) & 7)); break;
-								case 0xC: sprintf_s(val_char_2, 40, "ORR R%02d, R%02d", (cpu_Instr_TMB_2 & 7), ((cpu_Instr_TMB_2 >> 3) & 7)); break;
-								case 0xD: sprintf_s(val_char_2, 40, "MUL R%02d, R%02d", (cpu_Instr_TMB_2 & 7), ((cpu_Instr_TMB_2 >> 3) & 7)); break;
-								case 0xE: sprintf_s(val_char_2, 40, "BIC R%02d, R%02d", (cpu_Instr_TMB_2 & 7), ((cpu_Instr_TMB_2 >> 3) & 7)); break;
-								case 0xF: sprintf_s(val_char_2, 40, "MVN R%02d, R%02d", (cpu_Instr_TMB_2 & 7), ((cpu_Instr_TMB_2 >> 3) & 7)); break;
+								case 0x0: sprintf_s(val_char_2, 40, "AND R%02d, R%02d", (cpu_Instr_2 & 7), ((cpu_Instr_2 >> 3) & 7)); break;
+								case 0x1: sprintf_s(val_char_2, 40, "EOR R%02d, R%02d", (cpu_Instr_2 & 7), ((cpu_Instr_2 >> 3) & 7)); break;
+								case 0x2: sprintf_s(val_char_2, 40, "LSL R%02d, R%02d", (cpu_Instr_2 & 7), ((cpu_Instr_2 >> 3) & 7)); break;
+								case 0x3: sprintf_s(val_char_2, 40, "LSR R%02d, R%02d", (cpu_Instr_2 & 7), ((cpu_Instr_2 >> 3) & 7)); break;
+								case 0x4: sprintf_s(val_char_2, 40, "ASR R%02d, R%02d", (cpu_Instr_2 & 7), ((cpu_Instr_2 >> 3) & 7)); break;
+								case 0x5: sprintf_s(val_char_2, 40, "ADC R%02d, R%02d", (cpu_Instr_2 & 7), ((cpu_Instr_2 >> 3) & 7)); break;
+								case 0x6: sprintf_s(val_char_2, 40, "SBC R%02d, R%02d", (cpu_Instr_2 & 7), ((cpu_Instr_2 >> 3) & 7)); break;
+								case 0x7: sprintf_s(val_char_2, 40, "ROR R%02d, R%02d", (cpu_Instr_2 & 7), ((cpu_Instr_2 >> 3) & 7)); break;
+								case 0x8: sprintf_s(val_char_2, 40, "TST R%02d, R%02d", (cpu_Instr_2 & 7), ((cpu_Instr_2 >> 3) & 7)); break;
+								case 0x9: sprintf_s(val_char_2, 40, "NEG R%02d, R%02d", (cpu_Instr_2 & 7), ((cpu_Instr_2 >> 3) & 7)); break;
+								case 0xA: sprintf_s(val_char_2, 40, "CMP R%02d, R%02d", (cpu_Instr_2 & 7), ((cpu_Instr_2 >> 3) & 7)); break;
+								case 0xB: sprintf_s(val_char_2, 40, "CMN R%02d, R%02d", (cpu_Instr_2 & 7), ((cpu_Instr_2 >> 3) & 7)); break;
+								case 0xC: sprintf_s(val_char_2, 40, "ORR R%02d, R%02d", (cpu_Instr_2 & 7), ((cpu_Instr_2 >> 3) & 7)); break;
+								case 0xD: sprintf_s(val_char_2, 40, "MUL R%02d, R%02d", (cpu_Instr_2 & 7), ((cpu_Instr_2 >> 3) & 7)); break;
+								case 0xE: sprintf_s(val_char_2, 40, "BIC R%02d, R%02d", (cpu_Instr_2 & 7), ((cpu_Instr_2 >> 3) & 7)); break;
+								case 0xF: sprintf_s(val_char_2, 40, "MVN R%02d, R%02d", (cpu_Instr_2 & 7), ((cpu_Instr_2 >> 3) & 7)); break;
 							}
 
 							return std::string(val_char_2);
@@ -3171,30 +3157,30 @@ namespace GBAHawk
 						else
 						{
 							// High Regs / Branch and exchange
-							switch ((cpu_Instr_TMB_2 >> 8) & 3)
+							switch ((cpu_Instr_2 >> 8) & 3)
 							{
 								case 0:
-									sprintf_s(val_char_2, 40, "ADD R%02d, R%02d", (cpu_Instr_TMB_2 & 0x7) + ((cpu_Instr_TMB_2 >> 4) & 0x8), ((cpu_Instr_TMB_2 >> 3) & 0xF));
+									sprintf_s(val_char_2, 40, "ADD R%02d, R%02d", (cpu_Instr_2 & 0x7) + ((cpu_Instr_2 >> 4) & 0x8), ((cpu_Instr_2 >> 3) & 0xF));
 									return std::string(val_char_2);
 
 								case 1:
-									sprintf_s(val_char_2, 40, "CMP R%02d, R%02d", (cpu_Instr_TMB_2 & 0x7) + ((cpu_Instr_TMB_2 >> 4) & 0x8), ((cpu_Instr_TMB_2 >> 3) & 0xF));
+									sprintf_s(val_char_2, 40, "CMP R%02d, R%02d", (cpu_Instr_2 & 0x7) + ((cpu_Instr_2 >> 4) & 0x8), ((cpu_Instr_2 >> 3) & 0xF));
 									return std::string(val_char_2);
 
 								case 2:
-									if ((cpu_Instr_TMB_2 & 0xC0) == 0x0)
+									if ((cpu_Instr_2 & 0xC0) == 0x0)
 									{
-										sprintf_s(val_char_2, 40, "CPY R%02d, R%02d", (cpu_Instr_TMB_2 & 0x7) + ((cpu_Instr_TMB_2 >> 4) & 0x8), ((cpu_Instr_TMB_2 >> 3) & 0xF));
+										sprintf_s(val_char_2, 40, "CPY R%02d, R%02d", (cpu_Instr_2 & 0x7) + ((cpu_Instr_2 >> 4) & 0x8), ((cpu_Instr_2 >> 3) & 0xF));
 										return std::string(val_char_2);
 									}
 									else
 									{
-										sprintf_s(val_char_2, 40, "MOV R%02d, R%02d", (cpu_Instr_TMB_2 & 0x7) + ((cpu_Instr_TMB_2 >> 4) & 0x8), ((cpu_Instr_TMB_2 >> 3) & 0xF));
+										sprintf_s(val_char_2, 40, "MOV R%02d, R%02d", (cpu_Instr_2 & 0x7) + ((cpu_Instr_2 >> 4) & 0x8), ((cpu_Instr_2 >> 3) & 0xF));
 										return std::string(val_char_2);
 									}
 
 								case 3:
-									sprintf_s(val_char_2, 40, "Bx (R%02d)", ((cpu_Instr_TMB_2 >> 3) & 0xF));
+									sprintf_s(val_char_2, 40, "Bx (R%02d)", ((cpu_Instr_2 >> 3) & 0xF));
 									return std::string(val_char_2);
 							}
 						}
@@ -3202,23 +3188,23 @@ namespace GBAHawk
 					else
 					{
 						// PC relative load
-						sprintf_s(val_char_2, 40, "LD R%02d, (PC + %3X)", ((cpu_Instr_TMB_2 >> 8) & 7), ((cpu_Instr_TMB_2 & 0xFF) << 2));
+						sprintf_s(val_char_2, 40, "LD R%02d, (PC + %3X)", ((cpu_Instr_2 >> 8) & 7), ((cpu_Instr_2 & 0xFF) << 2));
 						return std::string(val_char_2);
 					}
 				}
 				else
 				{
 					// Load / store Relative offset
-					switch ((cpu_Instr_TMB_2 & 0xE00) >> 9)
+					switch ((cpu_Instr_2 & 0xE00) >> 9)
 					{
-						case 0: sprintf_s(val_char_2, 40, "ST (R%02d + R%02d), R%02d", ((cpu_Instr_TMB_2 >> 3) & 7), ((cpu_Instr_TMB_2 >> 6) & 7), (cpu_Instr_TMB_2 & 7)); break;
-						case 1: sprintf_s(val_char_2, 40, "STH (R%02d + R%02d), R%02d", ((cpu_Instr_TMB_2 >> 3) & 7), ((cpu_Instr_TMB_2 >> 6) & 7), (cpu_Instr_TMB_2 & 7)); break;
-						case 2: sprintf_s(val_char_2, 40, "STB (R%02d + R%02d), R%02d", ((cpu_Instr_TMB_2 >> 3) & 7), ((cpu_Instr_TMB_2 >> 6) & 7), (cpu_Instr_TMB_2 & 7)); break;
-						case 3: sprintf_s(val_char_2, 40, "LDSB R%02d, (R%02d + R%02d)", (cpu_Instr_TMB_2 & 7), ((cpu_Instr_TMB_2 >> 3) & 7), ((cpu_Instr_TMB_2 >> 6) & 7)); break;
-						case 4: sprintf_s(val_char_2, 40, "LD R%02d, (R%02d + R%02d)", (cpu_Instr_TMB_2 & 7), ((cpu_Instr_TMB_2 >> 3) & 7), ((cpu_Instr_TMB_2 >> 6) & 7)); break;
-						case 5: sprintf_s(val_char_2, 40, "LDH R%02d, (R%02d + R%02d)", (cpu_Instr_TMB_2 & 7), ((cpu_Instr_TMB_2 >> 3) & 7), ((cpu_Instr_TMB_2 >> 6) & 7)); break;
-						case 6: sprintf_s(val_char_2, 40, "LDB R%02d, (R%02d + R%02d)", (cpu_Instr_TMB_2 & 7), ((cpu_Instr_TMB_2 >> 3) & 7), ((cpu_Instr_TMB_2 >> 6) & 7)); break;
-						case 7: sprintf_s(val_char_2, 40, "LDSH R%02d, (R%02d + R%02d)", (cpu_Instr_TMB_2 & 7), ((cpu_Instr_TMB_2 >> 3) & 7), ((cpu_Instr_TMB_2 >> 6) & 7)); break;
+						case 0: sprintf_s(val_char_2, 40, "ST (R%02d + R%02d), R%02d", ((cpu_Instr_2 >> 3) & 7), ((cpu_Instr_2 >> 6) & 7), (cpu_Instr_2 & 7)); break;
+						case 1: sprintf_s(val_char_2, 40, "STH (R%02d + R%02d), R%02d", ((cpu_Instr_2 >> 3) & 7), ((cpu_Instr_2 >> 6) & 7), (cpu_Instr_2 & 7)); break;
+						case 2: sprintf_s(val_char_2, 40, "STB (R%02d + R%02d), R%02d", ((cpu_Instr_2 >> 3) & 7), ((cpu_Instr_2 >> 6) & 7), (cpu_Instr_2 & 7)); break;
+						case 3: sprintf_s(val_char_2, 40, "LDSB R%02d, (R%02d + R%02d)", (cpu_Instr_2 & 7), ((cpu_Instr_2 >> 3) & 7), ((cpu_Instr_2 >> 6) & 7)); break;
+						case 4: sprintf_s(val_char_2, 40, "LD R%02d, (R%02d + R%02d)", (cpu_Instr_2 & 7), ((cpu_Instr_2 >> 3) & 7), ((cpu_Instr_2 >> 6) & 7)); break;
+						case 5: sprintf_s(val_char_2, 40, "LDH R%02d, (R%02d + R%02d)", (cpu_Instr_2 & 7), ((cpu_Instr_2 >> 3) & 7), ((cpu_Instr_2 >> 6) & 7)); break;
+						case 6: sprintf_s(val_char_2, 40, "LDB R%02d, (R%02d + R%02d)", (cpu_Instr_2 & 7), ((cpu_Instr_2 >> 3) & 7), ((cpu_Instr_2 >> 6) & 7)); break;
+						case 7: sprintf_s(val_char_2, 40, "LDSH R%02d, (R%02d + R%02d)", (cpu_Instr_2 & 7), ((cpu_Instr_2 >> 3) & 7), ((cpu_Instr_2 >> 6) & 7)); break;
 					}
 
 					return std::string(val_char_2);
@@ -3227,102 +3213,102 @@ namespace GBAHawk
 
 			case 3:
 				// Load / store Immediate offset
-				if ((cpu_Instr_TMB_2 & 0x1000) == 0x1000)
+				if ((cpu_Instr_2 & 0x1000) == 0x1000)
 				{
-					if ((cpu_Instr_TMB_2 & 0x800) == 0x800)
+					if ((cpu_Instr_2 & 0x800) == 0x800)
 					{
-						sprintf_s(val_char_2, 40, "LDB R%02d, (R%02d + %2X)", (cpu_Instr_TMB_2 & 7), ((cpu_Instr_TMB_2 >> 3) & 7), ((cpu_Instr_TMB_2 >> 6) & 0x1F));
+						sprintf_s(val_char_2, 40, "LDB R%02d, (R%02d + %2X)", (cpu_Instr_2 & 7), ((cpu_Instr_2 >> 3) & 7), ((cpu_Instr_2 >> 6) & 0x1F));
 					}
 					else
 					{
-						sprintf_s(val_char_2, 40, "STB (R%02d + %2X), R%02d", ((cpu_Instr_TMB_2 >> 3) & 7), ((cpu_Instr_TMB_2 >> 6) & 0x1F), (cpu_Instr_TMB_2 & 7));
+						sprintf_s(val_char_2, 40, "STB (R%02d + %2X), R%02d", ((cpu_Instr_2 >> 3) & 7), ((cpu_Instr_2 >> 6) & 0x1F), (cpu_Instr_2 & 7));
 					}
 				}
 				else
 				{
-					if ((cpu_Instr_TMB_2 & 0x800) == 0x800)
+					if ((cpu_Instr_2 & 0x800) == 0x800)
 					{
-						sprintf_s(val_char_2, 40, "LD R%02d, (R%02d + %2X)", (cpu_Instr_TMB_2 & 7), ((cpu_Instr_TMB_2 >> 3) & 7), ((cpu_Instr_TMB_2 >> 4) & 0x7C));
+						sprintf_s(val_char_2, 40, "LD R%02d, (R%02d + %2X)", (cpu_Instr_2 & 7), ((cpu_Instr_2 >> 3) & 7), ((cpu_Instr_2 >> 4) & 0x7C));
 					}
 					else
 					{
-						sprintf_s(val_char_2, 40, "ST (R%02d + %2X), R%02d", ((cpu_Instr_TMB_2 >> 3) & 7), ((cpu_Instr_TMB_2 >> 4) & 0x7C), (cpu_Instr_TMB_2 & 7));
+						sprintf_s(val_char_2, 40, "ST (R%02d + %2X), R%02d", ((cpu_Instr_2 >> 3) & 7), ((cpu_Instr_2 >> 4) & 0x7C), (cpu_Instr_2 & 7));
 					}
 				}
 
 				return std::string(val_char_2);
 
 			case 4:
-				if ((cpu_Instr_TMB_2 & 0x1000) == 0)
+				if ((cpu_Instr_2 & 0x1000) == 0)
 				{
 					// Load / store half word
-					if ((cpu_Instr_TMB_2 & 0x800) == 0x800)
+					if ((cpu_Instr_2 & 0x800) == 0x800)
 					{
-						sprintf_s(val_char_2, 40, "LDH R%02d, (R%02d + %2X)", (cpu_Instr_TMB_2 & 7), ((cpu_Instr_TMB_2 >> 3) & 7), ((cpu_Instr_TMB_2 >> 5) & 0x3E));
+						sprintf_s(val_char_2, 40, "LDH R%02d, (R%02d + %2X)", (cpu_Instr_2 & 7), ((cpu_Instr_2 >> 3) & 7), ((cpu_Instr_2 >> 5) & 0x3E));
 					}
 					else
 					{
-						sprintf_s(val_char_2, 40, "STH (R%02d + %2X), R%02d", ((cpu_Instr_TMB_2 >> 3) & 7), ((cpu_Instr_TMB_2 >> 5) & 0x3E), (cpu_Instr_TMB_2 & 7));
+						sprintf_s(val_char_2, 40, "STH (R%02d + %2X), R%02d", ((cpu_Instr_2 >> 3) & 7), ((cpu_Instr_2 >> 5) & 0x3E), (cpu_Instr_2 & 7));
 					}
 				}
 				else
 				{
 					// SP relative load store
-					if ((cpu_Instr_TMB_2 & 0x800) == 0x800)
+					if ((cpu_Instr_2 & 0x800) == 0x800)
 					{
-						sprintf_s(val_char_2, 40, "LD R%02d, (R13 + %3X)", ((cpu_Instr_TMB_2 >> 8) & 7), ((cpu_Instr_TMB_2 & 0xFF) << 2));
+						sprintf_s(val_char_2, 40, "LD R%02d, (R13 + %3X)", ((cpu_Instr_2 >> 8) & 7), ((cpu_Instr_2 & 0xFF) << 2));
 					}
 					else
 					{
-						sprintf_s(val_char_2, 40, "ST (R13 + %3X), R%02d", ((cpu_Instr_TMB_2 & 0xFF) << 2), ((cpu_Instr_TMB_2 >> 8) & 7));
+						sprintf_s(val_char_2, 40, "ST (R13 + %3X), R%02d", ((cpu_Instr_2 & 0xFF) << 2), ((cpu_Instr_2 >> 8) & 7));
 					}
 				}
 
 				return std::string(val_char_2);
 
 			case 5:
-				if ((cpu_Instr_TMB_2 & 0x1000) == 0)
+				if ((cpu_Instr_2 & 0x1000) == 0)
 				{
 					// Load Address
-					if ((cpu_Instr_TMB_2 & 0x800) == 0x800)
+					if ((cpu_Instr_2 & 0x800) == 0x800)
 					{
-						sprintf_s(val_char_2, 40, "R%02d = R13 + %3X", ((cpu_Instr_TMB_2 >> 8) & 7), ((cpu_Instr_TMB_2 & 0xFF) << 2));
+						sprintf_s(val_char_2, 40, "R%02d = R13 + %3X", ((cpu_Instr_2 >> 8) & 7), ((cpu_Instr_2 & 0xFF) << 2));
 					}
 					else
 					{
-						sprintf_s(val_char_2, 40, "R%02d = R15 + %3X", ((cpu_Instr_TMB_2 >> 8) & 7), ((cpu_Instr_TMB_2 & 0xFF) << 2));
+						sprintf_s(val_char_2, 40, "R%02d = R15 + %3X", ((cpu_Instr_2 >> 8) & 7), ((cpu_Instr_2 & 0xFF) << 2));
 					}
 
 					return std::string(val_char_2);
 				}
 				else
 				{
-					if ((cpu_Instr_TMB_2 & 0xF00) == 0x0)
+					if ((cpu_Instr_2 & 0xF00) == 0x0)
 					{
 						// Add offset to stack
-						if ((cpu_Instr_TMB_2 & 0x80) == 0x0)
+						if ((cpu_Instr_2 & 0x80) == 0x0)
 						{
-							sprintf_s(val_char_2, 40, "ADD SP:%2X", (cpu_Instr_TMB_2 & 0x7F));
+							sprintf_s(val_char_2, 40, "ADD SP:%2X", (cpu_Instr_2 & 0x7F));
 						}
 						else
 						{
-							sprintf_s(val_char_2, 40, "SUB SP:%2X", (cpu_Instr_TMB_2 & 0x7F));
+							sprintf_s(val_char_2, 40, "SUB SP:%2X", (cpu_Instr_2 & 0x7F));
 						}
 
 						return std::string(val_char_2);
 					}
 					else
 					{
-						if ((cpu_Instr_TMB_2 & 0x600) == 0x400)
+						if ((cpu_Instr_2 & 0x600) == 0x400)
 						{
 							// Push / Pop
-							if ((cpu_Instr_TMB_2 & 0x800) == 0x800)
+							if ((cpu_Instr_2 & 0x800) == 0x800)
 							{
-								sprintf_s(val_char_2, 40, "Pop %8X regs:%3X", cpu_Regs[13], (cpu_Instr_TMB_2 & 0x1FF));
+								sprintf_s(val_char_2, 40, "Pop %8X regs:%3X", cpu_Regs[13], (cpu_Instr_2 & 0x1FF));
 							}
 							else
 							{
-								sprintf_s(val_char_2, 40, "Push %8X regs:%3X", cpu_Regs[13], (cpu_Instr_TMB_2 & 0x1FF));
+								sprintf_s(val_char_2, 40, "Push %8X regs:%3X", cpu_Regs[13], (cpu_Instr_2 & 0x1FF));
 							}
 
 							return std::string(val_char_2);
@@ -3336,28 +3322,28 @@ namespace GBAHawk
 				}
 
 			case 6:
-				if ((cpu_Instr_TMB_2 & 0x1000) == 0)
+				if ((cpu_Instr_2 & 0x1000) == 0)
 				{
 					// Multiple Load/Store
-					if ((cpu_Instr_TMB_2 & 0x800) == 0x800)
+					if ((cpu_Instr_2 & 0x800) == 0x800)
 					{
-						sprintf_s(val_char_2, 40, "LDM %8X regs:%2X", cpu_Regs[(cpu_Instr_TMB_2 >> 8) & 7], (cpu_Instr_TMB_2 & 0xFF));
+						sprintf_s(val_char_2, 40, "LDM %8X regs:%2X", cpu_Regs[(cpu_Instr_2 >> 8) & 7], (cpu_Instr_2 & 0xFF));
 					}
 					else
 					{
-						sprintf_s(val_char_2, 40, "STM %8X regs:%2X", cpu_Regs[(cpu_Instr_TMB_2 >> 8) & 7], (cpu_Instr_TMB_2 & 0xFF));
+						sprintf_s(val_char_2, 40, "STM %8X regs:%2X", cpu_Regs[(cpu_Instr_2 >> 8) & 7], (cpu_Instr_2 & 0xFF));
 					}
 
 					return std::string(val_char_2);
 				}
 				else
 				{
-					if ((cpu_Instr_TMB_2 & 0xF00) == 0xF00)
+					if ((cpu_Instr_2 & 0xF00) == 0xF00)
 					{
 						// Software Interrupt
 						return "SWI";
 					}
-					else if ((cpu_Instr_TMB_2 & 0xE00) == 0xE00)
+					else if ((cpu_Instr_2 & 0xE00) == 0xE00)
 					{
 						// Undefined instruction
 						return "Undefined";
@@ -3367,13 +3353,13 @@ namespace GBAHawk
 						// Conditional Branch
 						if (cpu_TMB_Condition_Check())
 						{
-							if ((cpu_Instr_TMB_2 & 0x80) == 0x80)
+							if ((cpu_Instr_2 & 0x80) == 0x80)
 							{
-								sprintf_s(val_char_2, 40, "B (-) %2X", (cpu_Instr_TMB_2 & 0xFF));
+								sprintf_s(val_char_2, 40, "B (-) %2X", (cpu_Instr_2 & 0xFF));
 							}
 							else
 							{
-								sprintf_s(val_char_2, 40, "B (+) %2X", (cpu_Instr_TMB_2 & 0xFF));
+								sprintf_s(val_char_2, 40, "B (+) %2X", (cpu_Instr_2 & 0xFF));
 							}
 
 							return std::string(val_char_2);
@@ -3386,18 +3372,18 @@ namespace GBAHawk
 				}
 
 			case 7:
-				if ((cpu_Instr_TMB_2 & 0x1000) == 0)
+				if ((cpu_Instr_2 & 0x1000) == 0)
 				{
-					if ((cpu_Instr_TMB_2 & 0x800) == 0)
+					if ((cpu_Instr_2 & 0x800) == 0)
 					{
 						// Unconditional branch
-						if ((cpu_Instr_TMB_2 & 0x400) == 0x400)
+						if ((cpu_Instr_2 & 0x400) == 0x400)
 						{
-							sprintf_s(val_char_2, 40, "B (-) %3X", (cpu_Instr_TMB_2 & 0x7FF));
+							sprintf_s(val_char_2, 40, "B (-) %3X", (cpu_Instr_2 & 0x7FF));
 						}
 						else
 						{
-							sprintf_s(val_char_2, 40, "B (+) %3X", (cpu_Instr_TMB_2 & 0x7FF));
+							sprintf_s(val_char_2, 40, "B (+) %3X", (cpu_Instr_2 & 0x7FF));
 						}
 
 						return std::string(val_char_2);
@@ -3411,30 +3397,30 @@ namespace GBAHawk
 				else
 				{
 					// Branch with link
-					if ((cpu_Instr_TMB_2 & 0x800) == 0)
+					if ((cpu_Instr_2 & 0x800) == 0)
 					{
 						// A standard data operation assigning the upper part of the branch
 
 						// offset is signed
-						if ((cpu_Instr_TMB_2 & 0x400) == 0x400)
+						if ((cpu_Instr_2 & 0x400) == 0x400)
 						{
-							sprintf_s(val_char_2, 40, "BL 1 (-) %3X", (cpu_Instr_TMB_2 & 0x7FF));
+							sprintf_s(val_char_2, 40, "BL 1 (-) %3X", (cpu_Instr_2 & 0x7FF));
 						}
 						else
 						{
-							sprintf_s(val_char_2, 40, "BL 1 (+) %3X", (cpu_Instr_TMB_2 & 0x7FF));
+							sprintf_s(val_char_2, 40, "BL 1 (+) %3X", (cpu_Instr_2 & 0x7FF));
 						}
 					}
 					else
 					{
 						// Actual branch operation (can it occur without the first one?)
-						if ((cpu_Instr_TMB_2 & 0x400) == 0x400)
+						if ((cpu_Instr_2 & 0x400) == 0x400)
 						{
-							sprintf_s(val_char_2, 40, "BL 2 %3X", (cpu_Instr_TMB_2 & 0x7FF));
+							sprintf_s(val_char_2, 40, "BL 2 %3X", (cpu_Instr_2 & 0x7FF));
 						}
 						else
 						{
-							sprintf_s(val_char_2, 40, "BL 2 %3X", (cpu_Instr_TMB_2 & 0x7FF));
+							sprintf_s(val_char_2, 40, "BL 2 %3X", (cpu_Instr_2 & 0x7FF));
 						}
 					}
 
@@ -3488,10 +3474,6 @@ namespace GBAHawk
 			saver = bool_saver(cpu_Trigger_Unhalt_4, saver);
 
 			saver = short_saver(cpu_Exec_ARM, saver);
-			saver = short_saver(cpu_Exec_TMB, saver);
-			saver = short_saver(cpu_Instr_TMB_0, saver);
-			saver = short_saver(cpu_Instr_TMB_1, saver);
-			saver = short_saver(cpu_Instr_TMB_2, saver);
 			saver = short_saver(cpu_Instr_Type, saver);
 			saver = short_saver(cpu_Exception_Type, saver);
 			saver = short_saver(cpu_Next_Load_Store_Type, saver);
@@ -3524,9 +3506,9 @@ namespace GBAHawk
 			saver = int_saver(cpu_fiq_R14, saver);
 			saver = int_saver(cpu_fiq_S, saver);
 
-			saver = int_saver(cpu_Instr_ARM_0, saver);
-			saver = int_saver(cpu_Instr_ARM_1, saver);
-			saver = int_saver(cpu_Instr_ARM_2, saver);
+			saver = int_saver(cpu_Instr_0, saver);
+			saver = int_saver(cpu_Instr_1, saver);
+			saver = int_saver(cpu_Instr_2, saver);
 			saver = int_saver(cpu_Temp_Reg, saver);
 			saver = int_saver(cpu_Temp_Addr, saver);
 			saver = int_saver(cpu_Temp_Data, saver);
@@ -3611,10 +3593,6 @@ namespace GBAHawk
 			loader = bool_loader(&cpu_Trigger_Unhalt_4, loader);
 
 			loader = short_loader(&cpu_Exec_ARM, loader);
-			loader = short_loader(&cpu_Exec_TMB, loader);
-			loader = short_loader(&cpu_Instr_TMB_0, loader);
-			loader = short_loader(&cpu_Instr_TMB_1, loader);
-			loader = short_loader(&cpu_Instr_TMB_2, loader);
 			loader = short_loader(&cpu_Instr_Type, loader);
 			loader = short_loader(&cpu_Exception_Type, loader);
 			loader = short_loader(&cpu_Next_Load_Store_Type, loader);
@@ -3647,9 +3625,9 @@ namespace GBAHawk
 			loader = int_loader(&cpu_fiq_R14, loader);
 			loader = int_loader(&cpu_fiq_S, loader);
 
-			loader = int_loader(&cpu_Instr_ARM_0, loader);
-			loader = int_loader(&cpu_Instr_ARM_1, loader);
-			loader = int_loader(&cpu_Instr_ARM_2, loader);
+			loader = int_loader(&cpu_Instr_0, loader);
+			loader = int_loader(&cpu_Instr_1, loader);
+			loader = int_loader(&cpu_Instr_2, loader);
 			loader = int_loader(&cpu_Temp_Reg, loader);
 			loader = int_loader(&cpu_Temp_Addr, loader);
 			loader = int_loader(&cpu_Temp_Data, loader);

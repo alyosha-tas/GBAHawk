@@ -2296,12 +2296,13 @@ namespace GBAHawk
 		
 		switch (cpu_Instr_Type)
 		{
-			case cpu_Internal_And_Prefetch_ARM:
+			case cpu_Internal_And_Prefetch:
 				// In this code path the instruction takes only one internal cycle, a pretech is also done
 				// opcodes whose condition check fails also go here, as well as second cycle of pipeline refill
 				if (cpu_Fetch_Cnt == 0)
 				{
-					cpu_Fetch_Wait = Wait_State_Access_32_Instr(cpu_Regs[15], cpu_Seq_Access);
+					if (cpu_Thumb_Mode) { cpu_Fetch_Wait = Wait_State_Access_16_Instr(cpu_Regs[15], cpu_Seq_Access); }
+					else { cpu_Fetch_Wait = Wait_State_Access_32_Instr(cpu_Regs[15], cpu_Seq_Access); }
 
 					cpu_IRQ_Input_Use = cpu_IRQ_Input;
 				}
@@ -2310,14 +2311,26 @@ namespace GBAHawk
 
 				if (cpu_Fetch_Cnt == cpu_Fetch_Wait)
 				{
-					cpu_Instr_ARM_0 = Read_Memory_32(cpu_Regs[15]);
-					cpu_Regs[15] += 4;
+					if (cpu_Thumb_Mode)
+					{
+						cpu_Instr_0 = Read_Memory_16(cpu_Regs[15]);
+						cpu_Regs[15] += 2;
+					}
+					else
+					{
+						cpu_Instr_0 = Read_Memory_32(cpu_Regs[15]);
+						cpu_Regs[15] += 4;
+					}
 
-					cpu_Instr_ARM_2 = cpu_Instr_ARM_1;
-					cpu_Instr_ARM_1 = cpu_Instr_ARM_0;
+					cpu_Instr_2 = cpu_Instr_1;
+					cpu_Instr_1 = cpu_Instr_0;
 
 					if (cpu_IRQ_Input_Use && !cpu_FlagIget()) { cpu_Instr_Type = cpu_Prefetch_IRQ; }
-					else { cpu_Decode_ARM(); }
+					else
+					{
+						if (cpu_Thumb_Mode) { cpu_Decode_TMB(); }
+						else { cpu_Decode_ARM(); }
+					}
 
 					cpu_Fetch_Cnt = 0;
 					cpu_Fetch_Wait = 0;
@@ -2326,13 +2339,14 @@ namespace GBAHawk
 				}
 				break;
 
-			case cpu_Internal_And_Prefetch_2_ARM:
+			case cpu_Internal_And_Prefetch_2:
 				// In this code path the instruction takes 2 internal cycles, a pretech is also done
 				// so necessarily the condition code check happens here, and interrupts may occur if it fails
 				// TODO: In ARM mode, does a failed condition execute 1 cycle or 2? (For now assume 1)
 				if (cpu_Fetch_Cnt == 0)
 				{
-					cpu_Fetch_Wait = Wait_State_Access_32_Instr(cpu_Regs[15], cpu_Seq_Access);
+					if (cpu_Thumb_Mode) { cpu_Fetch_Wait = Wait_State_Access_16_Instr(cpu_Regs[15], cpu_Seq_Access); }
+					else { cpu_Fetch_Wait = Wait_State_Access_32_Instr(cpu_Regs[15], cpu_Seq_Access); }
 
 					cpu_IRQ_Input_Use = cpu_IRQ_Input;
 				}
@@ -2341,10 +2355,18 @@ namespace GBAHawk
 
 				if (cpu_Fetch_Cnt == cpu_Fetch_Wait)
 				{
-					cpu_Instr_ARM_0 = Read_Memory_32(cpu_Regs[15]);
-					cpu_Regs[15] += 4;
-
-					cpu_Instr_Type = cpu_Internal_Can_Save_ARM;
+					if (cpu_Thumb_Mode)
+					{
+						cpu_Instr_0 = Read_Memory_16(cpu_Regs[15]);
+						cpu_Regs[15] += 2;
+						cpu_Instr_Type = cpu_Internal_Can_Save_TMB;
+					}
+					else
+					{
+						cpu_Instr_0 = Read_Memory_32(cpu_Regs[15]);
+						cpu_Regs[15] += 4;
+						cpu_Instr_Type = cpu_Internal_Can_Save_ARM;
+					}
 
 					// instructions with internal cycles revert to non-sequential accesses 
 					cpu_Seq_Access = false;
@@ -2370,20 +2392,20 @@ namespace GBAHawk
 
 				if (cpu_Fetch_Cnt == cpu_Fetch_Wait)
 				{
-					cpu_Instr_ARM_0 = Read_Memory_32(cpu_Regs[15]);
+					cpu_Instr_0 = Read_Memory_32(cpu_Regs[15]);
 					cpu_Regs[15] += 4;
 
 					if (cpu_Thumb_Mode)
 					{
 						// invalidate the instruction pipeline
-						cpu_Instr_Type = cpu_Prefetch_Pipeline_Refill_TMB;
+						cpu_Instr_Type = cpu_Prefetch_Only;
 
 						cpu_Seq_Access = false;
 					}
 					else
 					{
-						cpu_Instr_ARM_2 = cpu_Instr_ARM_1;
-						cpu_Instr_ARM_1 = cpu_Instr_ARM_0;
+						cpu_Instr_2 = cpu_Instr_1;
+						cpu_Instr_1 = cpu_Instr_0;
 
 						if (cpu_IRQ_Input_Use && !cpu_FlagI_Old) { cpu_Instr_Type = cpu_Prefetch_IRQ; }
 						else { cpu_Decode_ARM(); }
@@ -2396,11 +2418,12 @@ namespace GBAHawk
 				}
 				break;
 
-			case cpu_Internal_And_Branch_1_ARM:
+			case cpu_Internal_And_Branch_1:
 				// decide whether or not to branch. If no branch taken, interrupts may occur
 				if (cpu_Fetch_Cnt == 0)
 				{
-					cpu_Fetch_Wait = Wait_State_Access_32_Instr(cpu_Regs[15], cpu_Seq_Access);
+					if (cpu_Thumb_Mode) { cpu_Fetch_Wait = Wait_State_Access_16_Instr(cpu_Regs[15], cpu_Seq_Access); }
+					else { cpu_Fetch_Wait = Wait_State_Access_32_Instr(cpu_Regs[15], cpu_Seq_Access); }
 
 					cpu_IRQ_Input_Use = cpu_IRQ_Input;
 				}
@@ -2409,12 +2432,20 @@ namespace GBAHawk
 
 				if (cpu_Fetch_Cnt == cpu_Fetch_Wait)
 				{
-					cpu_Instr_ARM_0 = Read_Memory_32(cpu_Regs[15]);
-
-					cpu_Regs[15] = cpu_Temp_Reg;
-
-					// Invalidate instruction pipeline
-					cpu_Instr_Type = cpu_Prefetch_Only_1_ARM;
+					if (cpu_Thumb_Mode)
+					{
+						cpu_Instr_0 = Read_Memory_16(cpu_Regs[15]);
+						cpu_Regs[15] = (cpu_Temp_Reg & 0xFFFFFFFE);
+						// Invalidate instruction pipeline
+						cpu_Instr_Type = cpu_Prefetch_Only;						
+					}
+					else
+					{
+						cpu_Instr_0 = Read_Memory_32(cpu_Regs[15]);
+						cpu_Regs[15] = cpu_Temp_Reg;
+						// Invalidate instruction pipeline
+						cpu_Instr_Type = cpu_Prefetch_Only;
+					}
 
 					cpu_Fetch_Cnt = 0;
 					cpu_Fetch_Wait = 0;
@@ -2438,7 +2469,7 @@ namespace GBAHawk
 
 				if (cpu_Fetch_Cnt == cpu_Fetch_Wait)
 				{
-					cpu_Instr_ARM_0 = Read_Memory_32(cpu_Regs[15]);
+					cpu_Instr_0 = Read_Memory_32(cpu_Regs[15]);
 
 					cpu_Regs[15] = cpu_Regs[18];
 
@@ -2464,16 +2495,16 @@ namespace GBAHawk
 					// Invalidate instruction pipeline if necessary
 					if (cpu_Clear_Pipeline)
 					{
-						if (cpu_Thumb_Mode) { cpu_Instr_Type = cpu_Prefetch_Pipeline_Refill_TMB; }
-						else { cpu_Instr_Type = cpu_Prefetch_Only_1_ARM; }
+						if (cpu_Thumb_Mode) { cpu_Instr_Type = cpu_Prefetch_Only; }
+						else { cpu_Instr_Type = cpu_Prefetch_Only; }
 						cpu_Seq_Access = false;
 					}
 					else
 					{
 						cpu_Regs[15] += 4;
 
-						cpu_Instr_ARM_2 = cpu_Instr_ARM_1;
-						cpu_Instr_ARM_1 = cpu_Instr_ARM_0;
+						cpu_Instr_2 = cpu_Instr_1;
+						cpu_Instr_1 = cpu_Instr_0;
 
 						if (cpu_IRQ_Input_Use && !cpu_FlagI_Old) { cpu_Instr_Type = cpu_Prefetch_IRQ; }
 						else { cpu_Decode_ARM(); }
@@ -2500,7 +2531,7 @@ namespace GBAHawk
 
 				if (cpu_Fetch_Cnt == cpu_Fetch_Wait)
 				{
-					cpu_Instr_ARM_0 = Read_Memory_32(cpu_Regs[15]);
+					cpu_Instr_0 = Read_Memory_32(cpu_Regs[15]);
 
 					cpu_Instr_Type = cpu_Internal_And_Branch_4_ARM;
 
@@ -2509,28 +2540,37 @@ namespace GBAHawk
 				}
 				break;
 
-			case cpu_Prefetch_Only_1_ARM:
+			case cpu_Prefetch_Only:
 				// In this code path the instruction pipeline is being refilled, and is part of an atomic instruction (cannot be interrupted)
 				// so no instruction execution takes place
 				if (cpu_Fetch_Cnt == 0)
 				{
-					cpu_Fetch_Wait = Wait_State_Access_32_Instr(cpu_Regs[15], cpu_Seq_Access);
+					if (cpu_Thumb_Mode) { cpu_Fetch_Wait = Wait_State_Access_16_Instr(cpu_Regs[15], cpu_Seq_Access); }
+					else { cpu_Fetch_Wait = Wait_State_Access_32_Instr(cpu_Regs[15], cpu_Seq_Access); }
 				}
 
 				cpu_Fetch_Cnt += 1;
 
 				if (cpu_Fetch_Cnt == cpu_Fetch_Wait)
 				{
-					cpu_Instr_ARM_0 = Read_Memory_32(cpu_Regs[15]);
-					cpu_Regs[15] += 4;
+					if (cpu_Thumb_Mode)
+					{
+						cpu_Instr_0 = Read_Memory_16(cpu_Regs[15]);
+						cpu_Regs[15] += 2;
+					}
+					else
+					{
+						cpu_Instr_0 = Read_Memory_32(cpu_Regs[15]);
+						cpu_Regs[15] += 4;
+					}
 
-					cpu_Instr_ARM_2 = cpu_Instr_ARM_1;
-					cpu_Instr_ARM_1 = cpu_Instr_ARM_0;
+					cpu_Instr_2 = cpu_Instr_1;
+					cpu_Instr_1 = cpu_Instr_0;
 
 					cpu_Fetch_Cnt = 0;
 					cpu_Fetch_Wait = 0;
 
-					cpu_Instr_Type = cpu_Internal_And_Prefetch_ARM;
+					cpu_Instr_Type = cpu_Internal_And_Prefetch;
 					cpu_Seq_Access = true;
 				}
 				break;
@@ -2548,7 +2588,7 @@ namespace GBAHawk
 
 				if (cpu_Fetch_Cnt == cpu_Fetch_Wait)
 				{
-					cpu_Instr_ARM_0 = Read_Memory_32(cpu_Regs[15]);
+					cpu_Instr_0 = Read_Memory_32(cpu_Regs[15]);
 					cpu_Regs[15] += 4;
 
 					cpu_Instr_Type = cpu_Next_Load_Store_Type;
@@ -2623,14 +2663,14 @@ namespace GBAHawk
 
 						if (cpu_Overwrite_Base_Reg && (cpu_Base_Reg == 15))
 						{
-							cpu_Instr_Type = cpu_Prefetch_Only_1_ARM;
+							cpu_Instr_Type = cpu_Prefetch_Only;
 						}
 						else
 						{
 							// when writing, there is no last internal cycle, proceed to the next instruction
 							// also check for interrupts
-							cpu_Instr_ARM_2 = cpu_Instr_ARM_1;
-							cpu_Instr_ARM_1 = cpu_Instr_ARM_0;
+							cpu_Instr_2 = cpu_Instr_1;
+							cpu_Instr_1 = cpu_Instr_0;
 
 							if (cpu_IRQ_Input_Use && !cpu_FlagIget()) { cpu_Instr_Type = cpu_Prefetch_IRQ; }
 							else { cpu_Decode_ARM(); }
@@ -2731,14 +2771,14 @@ namespace GBAHawk
 						if (cpu_Overwrite_Base_Reg && (cpu_Base_Reg == 15))
 						{
 							cpu_Regs[15] += 4;
-							cpu_Instr_Type = cpu_Prefetch_Only_1_ARM;
+							cpu_Instr_Type = cpu_Prefetch_Only;
 						}
 						else
 						{
 							// when writing, there is no last internal cycle, proceed to the next instruction
 							// also check for interrupts
-							cpu_Instr_ARM_2 = cpu_Instr_ARM_1;
-							cpu_Instr_ARM_1 = cpu_Instr_ARM_0;
+							cpu_Instr_2 = cpu_Instr_1;
+							cpu_Instr_1 = cpu_Instr_0;
 
 							if (cpu_IRQ_Input_Use && !cpu_FlagIget()) { cpu_Instr_Type = cpu_Prefetch_IRQ; }
 							else { cpu_Decode_ARM(); }
@@ -2811,14 +2851,14 @@ namespace GBAHawk
 						if (cpu_Overwrite_Base_Reg && (cpu_Base_Reg == 15))
 						{
 							cpu_Regs[15] += 4;
-							cpu_Instr_Type = cpu_Prefetch_Only_1_ARM;
+							cpu_Instr_Type = cpu_Prefetch_Only;
 						}
 						else
 						{
 							// when writing, there is no last internal cycle, proceed to the next instruction
 							// also check for interrupts
-							cpu_Instr_ARM_2 = cpu_Instr_ARM_1;
-							cpu_Instr_ARM_1 = cpu_Instr_ARM_0;
+							cpu_Instr_2 = cpu_Instr_1;
+							cpu_Instr_1 = cpu_Instr_0;
 
 							if (cpu_IRQ_Input_Use && !cpu_FlagIget()) { cpu_Instr_Type = cpu_Prefetch_IRQ; }
 							else { cpu_Decode_ARM(); }
@@ -2945,15 +2985,15 @@ namespace GBAHawk
 
 							if (cpu_Overwrite_Base_Reg && (cpu_Base_Reg == 15))
 							{
-								cpu_Instr_Type = cpu_Prefetch_Only_1_ARM;
+								cpu_Instr_Type = cpu_Prefetch_Only;
 								cpu_Seq_Access = false;
 							}
 							else
 							{
 								// when writing, there is no last internal cycle, proceed to the next instruction
 								// also check for interrupts
-								cpu_Instr_ARM_2 = cpu_Instr_ARM_1;
-								cpu_Instr_ARM_1 = cpu_Instr_ARM_0;
+								cpu_Instr_2 = cpu_Instr_1;
+								cpu_Instr_1 = cpu_Instr_0;
 
 								if (cpu_IRQ_Input_Use && !cpu_FlagIget()) { cpu_Instr_Type = cpu_Prefetch_IRQ; }
 								else { cpu_Decode_ARM(); }
@@ -3013,8 +3053,8 @@ namespace GBAHawk
 
 						// when writing, there is no last internal cycle, proceed to the next instruction
 						// also check for interrupts
-						cpu_Instr_ARM_2 = cpu_Instr_ARM_1;
-						cpu_Instr_ARM_1 = cpu_Instr_ARM_0;
+						cpu_Instr_2 = cpu_Instr_1;
+						cpu_Instr_1 = cpu_Instr_0;
 
 						if (cpu_IRQ_Input_Use && !cpu_FlagIget()) { cpu_Instr_Type = cpu_Prefetch_IRQ; }
 						else { cpu_Decode_ARM(); }
@@ -3039,11 +3079,11 @@ namespace GBAHawk
 
 				if (cpu_Fetch_Cnt == cpu_Fetch_Wait)
 				{
-					cpu_Instr_ARM_0 = Read_Memory_32(cpu_Regs[15]);
+					cpu_Instr_0 = Read_Memory_32(cpu_Regs[15]);
 					cpu_Regs[15] += 4;
 
-					cpu_Instr_ARM_2 = cpu_Instr_ARM_1;
-					cpu_Instr_ARM_1 = cpu_Instr_ARM_0;
+					cpu_Instr_2 = cpu_Instr_1;
+					cpu_Instr_1 = cpu_Instr_0;
 
 					cpu_Instr_Type = cpu_Multiply_Cycles;
 
@@ -3067,7 +3107,7 @@ namespace GBAHawk
 
 				if (cpu_Fetch_Cnt == cpu_Fetch_Wait)
 				{
-					cpu_Instr_ARM_0 = Read_Memory_32(cpu_Regs[15]);
+					cpu_Instr_0 = Read_Memory_32(cpu_Regs[15]);
 					cpu_Regs[15] += 4;
 
 					cpu_Instr_Type = cpu_Next_Load_Store_Type;
@@ -3090,7 +3130,7 @@ namespace GBAHawk
 					// need this here for the 32 bit wait state processor in case VRAM and PALRAM accesses are interrupted
 					cpu_LS_Is_Load = !cpu_Swap_Store;
 					
-					if ((cpu_Instr_ARM_2 & 0x00400000) == 0x00400000)
+					if ((cpu_Instr_2 & 0x00400000) == 0x00400000)
 					{
 						cpu_Fetch_Wait = Wait_State_Access_32(cpu_Base_Reg, cpu_Seq_Access);
 					}
@@ -3106,7 +3146,7 @@ namespace GBAHawk
 				{
 					if (cpu_Swap_Store)
 					{
-						if ((cpu_Instr_ARM_2 & 0x00400000) == 0x00400000)
+						if ((cpu_Instr_2 & 0x00400000) == 0x00400000)
 						{
 							Write_Memory_8(cpu_Base_Reg, (uint8_t)cpu_Regs[cpu_Temp_Reg_Ptr]);
 						}
@@ -3125,7 +3165,7 @@ namespace GBAHawk
 					}
 					else
 					{
-						if ((cpu_Instr_ARM_2 & 0x00400000) == 0x00400000)
+						if ((cpu_Instr_2 & 0x00400000) == 0x00400000)
 						{
 							cpu_Temp_Data = Read_Memory_8(cpu_Base_Reg);
 						}
@@ -3175,7 +3215,7 @@ namespace GBAHawk
 
 				if (cpu_Fetch_Cnt == cpu_Fetch_Wait)
 				{
-					cpu_Instr_ARM_0 = Read_Memory_32(cpu_Regs[15]);
+					cpu_Instr_0 = Read_Memory_32(cpu_Regs[15]);
 
 					if (cpu_Base_Reg_2 == 0xF)
 					{
@@ -3189,10 +3229,10 @@ namespace GBAHawk
 					// MSR and Bx are mixed together and have glitchy behavior when their decodings don't match the data sheet
 					// Basically (Mask & 9) = 9 behaves normally for Bx
 					// but other combinations behave more like MSR
-					if ((cpu_Instr_ARM_2 & 0x90000) == 0x90000)
+					if ((cpu_Instr_2 & 0x90000) == 0x90000)
 					{
 						// SPSR / CPSR select bit (from MSR decoding) still has an effect
-						if ((cpu_Instr_ARM_2 & 0x400000) == 0)
+						if ((cpu_Instr_2 & 0x400000) == 0)
 						{
 							cpu_FlagTset((cpu_Temp_Reg & 1) == 1);
 							cpu_Thumb_Mode = cpu_FlagTget();
@@ -3219,10 +3259,10 @@ namespace GBAHawk
 					}
 					else
 					{					
-						if ((cpu_Instr_ARM_2 & 0x80000) == 0x80000)
+						if ((cpu_Instr_2 & 0x80000) == 0x80000)
 						{
 							// SPSR / CPSR select bit (from MSR decoding) still has an effect
-							if ((cpu_Instr_ARM_2 & 0x400000) == 0)
+							if ((cpu_Instr_2 & 0x400000) == 0)
 							{
 								cpu_Regs[16] = (cpu_Regs[16] & 0xFFFFFFF) | (cpu_Temp_Reg & 0xF0000000);
 							}
@@ -3239,10 +3279,10 @@ namespace GBAHawk
 								}
 							}
 						}
-						else if ((cpu_Instr_ARM_2 & 0x10000) == 0x10000)
+						else if ((cpu_Instr_2 & 0x10000) == 0x10000)
 						{
 							// SPSR / CPSR select bit (from MSR decoding) still has an effect
-							if ((cpu_Instr_ARM_2 & 0x400000) == 0)
+							if ((cpu_Instr_2 & 0x400000) == 0)
 							{
 								cpu_Swap_Regs(((cpu_Temp_Reg & 0xF) | 0x10), false, false);
 								cpu_Regs[16] = (cpu_Regs[16] & 0xFFFFFF10) | (cpu_Temp_Reg & 0xEF);
@@ -3270,7 +3310,7 @@ namespace GBAHawk
 					{
 						if (cpu_Base_Reg_2 == 0xF)
 						{
-							cpu_Instr_Type = cpu_Prefetch_Pipeline_Refill_TMB;
+							cpu_Instr_Type = cpu_Prefetch_Only;
 							cpu_Seq_Access = false;
 						}
 						else
@@ -3279,10 +3319,10 @@ namespace GBAHawk
 							// then switch to thumb mode, (if this is our first round through)
 							cpu_Regs[15] += 4;
 
-							cpu_Instr_ARM_2 = cpu_Instr_ARM_1;
-							cpu_Instr_ARM_1 = cpu_Instr_ARM_0;
+							cpu_Instr_2 = cpu_Instr_1;
+							cpu_Instr_1 = cpu_Instr_0;
 
-							cpu_Instr_TMB_1 = (uint16_t)cpu_Instr_ARM_1;
+							cpu_Instr_1 = (uint16_t)cpu_Instr_1;
 
 							// Can we IRQ in this case?
 							cpu_Thumb_Mode = false;
@@ -3299,15 +3339,15 @@ namespace GBAHawk
 					{
 						if (cpu_Base_Reg_2 == 0xF)
 						{
-							cpu_Instr_Type = cpu_Prefetch_Only_1_ARM;
+							cpu_Instr_Type = cpu_Prefetch_Only;
 							cpu_Seq_Access = false;
 						}
 						else
 						{
 							cpu_Regs[15] += 4;
 
-							cpu_Instr_ARM_2 = cpu_Instr_ARM_1;
-							cpu_Instr_ARM_1 = cpu_Instr_ARM_0;
+							cpu_Instr_2 = cpu_Instr_1;
+							cpu_Instr_1 = cpu_Instr_0;
 
 							// Can we IRQ in this case?
 							if (cpu_IRQ_Input_Use && !cpu_FlagI_Old) { cpu_Instr_Type = cpu_Prefetch_IRQ; }
@@ -3323,13 +3363,9 @@ namespace GBAHawk
 				break;
 
 			// All of the special Bx to thumb with no pipeline flush cases go here
-			case cpu_Internal_And_Prefetch_ARM_Spec_Bx:
-			case cpu_Internal_And_Prefetch_2_ARM_Spec_Bx:
 			case cpu_Internal_And_Prefetch_3_ARM_Spec_Bx:
-			case cpu_Internal_And_Branch_1_ARM_Spec_Bx:
 			case cpu_Internal_And_Branch_2_ARM_Spec_Bx:
 			case cpu_Internal_And_Branch_3_ARM_Spec_Bx:
-			case cpu_Prefetch_Only_1_ARM_Spec_Bx:
 			case cpu_Prefetch_And_Load_Store_ARM_Spec_Bx:
 			case cpu_Load_Store_Word_ARM_Spec_Bx:
 			case cpu_Load_Store_Half_ARM_Spec_Bx:
@@ -3343,112 +3379,6 @@ namespace GBAHawk
 				cpu_ARM_Spec_Bx();
 				break;
 
-			case cpu_Internal_And_Prefetch_TMB:
-				// In this code path all operations were already done during decode, a pretech is also done
-				// this path is also used for second stage of pipeline refill
-				if (cpu_Fetch_Cnt == 0)
-				{
-					cpu_Fetch_Wait = Wait_State_Access_16_Instr(cpu_Regs[15], cpu_Seq_Access);
-
-					cpu_IRQ_Input_Use = cpu_IRQ_Input;
-				}
-
-				cpu_Fetch_Cnt += 1;
-
-				if (cpu_Fetch_Cnt == cpu_Fetch_Wait)
-				{
-					cpu_Instr_TMB_0 = Read_Memory_16(cpu_Regs[15]);
-					cpu_Regs[15] += 2;
-
-					cpu_Instr_TMB_2 = cpu_Instr_TMB_1;
-					cpu_Instr_TMB_1 = cpu_Instr_TMB_0;
-
-					if (cpu_IRQ_Input_Use && !cpu_FlagIget()) { cpu_Instr_Type = cpu_Prefetch_IRQ; }
-					else { cpu_Decode_TMB(); }
-
-					cpu_Fetch_Cnt = 0;
-					cpu_Fetch_Wait = 0;
-
-					cpu_Seq_Access = true;
-				}
-				break;
-
-			case cpu_Prefetch_Ex_TMB:
-				// In this code path the instruction takes 2 internal cycles, a pretech is also done
-				if (cpu_Fetch_Cnt == 0)
-				{
-					cpu_Fetch_Wait = Wait_State_Access_16_Instr(cpu_Regs[15], cpu_Seq_Access);
-				}
-
-				cpu_Fetch_Cnt += 1;
-
-				if (cpu_Fetch_Cnt == cpu_Fetch_Wait)
-				{
-					cpu_Instr_TMB_0 = Read_Memory_16(cpu_Regs[15]);
-					cpu_Regs[15] += 2;
-
-					cpu_Instr_Type = cpu_Internal_Can_Save_TMB;
-
-					cpu_Fetch_Cnt = 0;
-					cpu_Fetch_Wait = 0;
-
-					// instructions with internal cycles revert to non-sequential accesses 
-					cpu_Seq_Access = false;
-				}
-				break;
-
-			case cpu_Internal_And_Branch_1_TMB:
-				// decide whether or not to branch. If no branch taken, interrupts may occur
-				if (cpu_Fetch_Cnt == 0)
-				{
-					cpu_Fetch_Wait = Wait_State_Access_16_Instr(cpu_Regs[15], cpu_Seq_Access);
-
-					cpu_IRQ_Input_Use = cpu_IRQ_Input;
-				}
-
-				cpu_Fetch_Cnt += 1;
-
-				if (cpu_Fetch_Cnt == cpu_Fetch_Wait)
-				{
-					cpu_Instr_TMB_0 = Read_Memory_16(cpu_Regs[15]);
-
-					cpu_Regs[15] = (cpu_Temp_Reg & 0xFFFFFFFE);
-
-					// Invalidate instruction pipeline
-					cpu_Instr_Type = cpu_Prefetch_Pipeline_Refill_TMB;
-
-					cpu_Seq_Access = false;
-
-					cpu_Fetch_Cnt = 0;
-					cpu_Fetch_Wait = 0;			
-				}
-				break;
-
-			case cpu_Prefetch_Pipeline_Refill_TMB:
-				// In this code path the instruction pipeline is being refilled, and is part of an atomic instruction (cannot be interrupted)
-				// so no instruction execution takes place
-				if (cpu_Fetch_Cnt == 0)
-				{
-					cpu_Fetch_Wait = Wait_State_Access_16_Instr(cpu_Regs[15], cpu_Seq_Access);
-				}
-
-				cpu_Fetch_Cnt += 1;
-
-				if (cpu_Fetch_Cnt == cpu_Fetch_Wait)
-				{
-					cpu_Instr_TMB_0 = Read_Memory_16(cpu_Regs[15]);
-					cpu_Regs[15] += 2;
-
-					cpu_Instr_TMB_2 = cpu_Instr_TMB_1;
-					cpu_Instr_TMB_1 = cpu_Instr_TMB_0;
-
-					cpu_Fetch_Cnt = 0;
-					cpu_Fetch_Wait = 0;
-
-					cpu_Instr_Type = cpu_Internal_And_Prefetch_TMB;
-					cpu_Seq_Access = true;
-				}
-				break;
 
 			case cpu_Prefetch_And_Load_Store_TMB:
 				// First cycle of load / store, cannot be interrupted (if executed), prefetch occurs
@@ -3461,7 +3391,7 @@ namespace GBAHawk
 
 				if (cpu_Fetch_Cnt == cpu_Fetch_Wait)
 				{
-					cpu_Instr_TMB_0 = Read_Memory_16(cpu_Regs[15]);
+					cpu_Instr_0 = Read_Memory_16(cpu_Regs[15]);
 					cpu_Regs[15] += 2;
 
 					cpu_Instr_Type = cpu_Next_Load_Store_Type;
@@ -3528,8 +3458,8 @@ namespace GBAHawk
 
 						// when writing, there is no last internal cycle, proceed to the next instruction
 						// also check for interrupts
-						cpu_Instr_TMB_2 = cpu_Instr_TMB_1;
-						cpu_Instr_TMB_1 = cpu_Instr_TMB_0;
+						cpu_Instr_2 = cpu_Instr_1;
+						cpu_Instr_1 = cpu_Instr_0;
 
 						if (cpu_IRQ_Input_Use && !cpu_FlagIget()) { cpu_Instr_Type = cpu_Prefetch_IRQ; }
 						else { cpu_Decode_TMB(); }
@@ -3620,8 +3550,8 @@ namespace GBAHawk
 
 						// when writing, there is no last internal cycle, proceed to the next instruction
 						// also check for interrupts
-						cpu_Instr_TMB_2 = cpu_Instr_TMB_1;
-						cpu_Instr_TMB_1 = cpu_Instr_TMB_0;
+						cpu_Instr_2 = cpu_Instr_1;
+						cpu_Instr_1 = cpu_Instr_0;
 
 						if (cpu_IRQ_Input_Use && !cpu_FlagIget()) { cpu_Instr_Type = cpu_Prefetch_IRQ; }
 						else { cpu_Decode_TMB(); }
@@ -3684,8 +3614,8 @@ namespace GBAHawk
 
 						// when writing, there is no last internal cycle, proceed to the next instruction
 						// also check for interrupts
-						cpu_Instr_TMB_2 = cpu_Instr_TMB_1;
-						cpu_Instr_TMB_1 = cpu_Instr_TMB_0;
+						cpu_Instr_2 = cpu_Instr_1;
+						cpu_Instr_1 = cpu_Instr_0;
 
 						if (cpu_IRQ_Input_Use && !cpu_FlagIget()) { cpu_Instr_Type = cpu_Prefetch_IRQ; }
 						else { cpu_Decode_TMB(); }
@@ -3785,8 +3715,8 @@ namespace GBAHawk
 						{
 							// when writing, there is no last internal cycle, proceed to the next instruction
 							// also check for interrupts
-							cpu_Instr_TMB_2 = cpu_Instr_TMB_1;
-							cpu_Instr_TMB_1 = cpu_Instr_TMB_0;
+							cpu_Instr_2 = cpu_Instr_1;
+							cpu_Instr_1 = cpu_Instr_0;
 
 							if (cpu_IRQ_Input_Use && !cpu_FlagIget()) { cpu_Instr_Type = cpu_Prefetch_IRQ; }
 							else { cpu_Decode_TMB(); }
@@ -3815,11 +3745,11 @@ namespace GBAHawk
 
 				if (cpu_Fetch_Cnt == cpu_Fetch_Wait)
 				{
-					cpu_Instr_TMB_0 = Read_Memory_16(cpu_Regs[15]);
+					cpu_Instr_0 = Read_Memory_16(cpu_Regs[15]);
 					cpu_Regs[15] += 2;
 
-					cpu_Instr_TMB_2 = cpu_Instr_TMB_1;
-					cpu_Instr_TMB_1 = cpu_Instr_TMB_0;
+					cpu_Instr_2 = cpu_Instr_1;
+					cpu_Instr_1 = cpu_Instr_0;
 
 					cpu_Instr_Type = cpu_Multiply_Cycles;
 
@@ -3841,7 +3771,7 @@ namespace GBAHawk
 
 				if (cpu_Fetch_Cnt == cpu_Fetch_Wait)
 				{
-					cpu_Instr_TMB_0 = Read_Memory_16(cpu_Regs[15]);
+					cpu_Instr_0 = Read_Memory_16(cpu_Regs[15]);
 
 					cpu_Regs[15] = cpu_Temp_Reg;
 
@@ -3849,8 +3779,8 @@ namespace GBAHawk
 					cpu_Thumb_Mode = cpu_FlagTget();
 
 					// Invalidate instruction pipeline
-					if (cpu_Thumb_Mode) { cpu_Instr_Type = cpu_Prefetch_Pipeline_Refill_TMB; }
-					else { cpu_Instr_Type = cpu_Prefetch_Only_1_ARM; }
+					if (cpu_Thumb_Mode) { cpu_Instr_Type = cpu_Prefetch_Only; }
+					else { cpu_Instr_Type = cpu_Prefetch_Only; }
 
 					cpu_Fetch_Cnt = 0;
 					cpu_Fetch_Wait = 0;
@@ -3881,11 +3811,11 @@ namespace GBAHawk
 				{
 					if (cpu_Thumb_Mode)
 					{
-						cpu_Instr_TMB_0 = Read_Memory_16(cpu_Regs[15]);
+						cpu_Instr_0 = Read_Memory_16(cpu_Regs[15]);
 					}
 					else
 					{
-						cpu_Instr_ARM_0 = Read_Memory_32(cpu_Regs[15]);
+						cpu_Instr_0 = Read_Memory_32(cpu_Regs[15]);
 					}
 
 					cpu_Seq_Access = false;
@@ -3925,7 +3855,7 @@ namespace GBAHawk
 					cpu_FlagTset(false);
 
 					// Invalidate instruction pipeline
-					cpu_Instr_Type = cpu_Prefetch_Only_1_ARM;
+					cpu_Instr_Type = cpu_Prefetch_Only;
 
 					cpu_Fetch_Cnt = 0;
 					cpu_Fetch_Wait = 0;
@@ -3954,11 +3884,11 @@ namespace GBAHawk
 				{
 					if (cpu_Thumb_Mode)
 					{
-						cpu_Instr_TMB_0 = Read_Memory_16(cpu_Regs[15]);
+						cpu_Instr_0 = Read_Memory_16(cpu_Regs[15]);
 					}
 					else
 					{
-						cpu_Instr_ARM_0 = Read_Memory_32(cpu_Regs[15]);
+						cpu_Instr_0 = Read_Memory_32(cpu_Regs[15]);
 					}
 				
 					// IRQ mode
@@ -3985,7 +3915,7 @@ namespace GBAHawk
 					cpu_FlagTset(false);
 
 					// Invalidate instruction pipeline
-					cpu_Instr_Type = cpu_Prefetch_Only_1_ARM;
+					cpu_Instr_Type = cpu_Prefetch_Only;
 
 					cpu_Seq_Access = false;
 
@@ -4005,7 +3935,7 @@ namespace GBAHawk
 				cpu_FlagTset(false);
 
 				// Invalidate instruction pipeline
-				cpu_Instr_Type = cpu_Prefetch_Only_1_ARM;
+				cpu_Instr_Type = cpu_Prefetch_Only;
 				break;
 
 			case cpu_Internal_And_Branch_4_ARM:
@@ -4039,16 +3969,16 @@ namespace GBAHawk
 				// Invalidate instruction pipeline if necessary
 				if (cpu_Clear_Pipeline)
 				{
-					if (cpu_Thumb_Mode) { cpu_Instr_Type = cpu_Prefetch_Pipeline_Refill_TMB; }
-					else { cpu_Instr_Type = cpu_Prefetch_Only_1_ARM; }
+					if (cpu_Thumb_Mode) { cpu_Instr_Type = cpu_Prefetch_Only; }
+					else { cpu_Instr_Type = cpu_Prefetch_Only; }
 					cpu_Seq_Access = false;
 				}
 				else
 				{
 					cpu_Regs[15] += 4;
 
-					cpu_Instr_ARM_2 = cpu_Instr_ARM_1;
-					cpu_Instr_ARM_1 = cpu_Instr_ARM_0;
+					cpu_Instr_2 = cpu_Instr_1;
+					cpu_Instr_1 = cpu_Instr_0;
 
 					if (cpu_IRQ_Input_Use && !cpu_FlagI_Old) { cpu_Instr_Type = cpu_Prefetch_IRQ; }
 					else { cpu_Decode_ARM(); }
@@ -4090,16 +4020,16 @@ namespace GBAHawk
 				// Invalidate instruction pipeline if necessary
 				if (cpu_Clear_Pipeline)
 				{
-					if (cpu_Thumb_Mode) { cpu_Instr_Type = cpu_Prefetch_Pipeline_Refill_TMB; }
-					else { cpu_Instr_Type = cpu_Prefetch_Only_1_ARM; }
+					if (cpu_Thumb_Mode) { cpu_Instr_Type = cpu_Prefetch_Only; }
+					else { cpu_Instr_Type = cpu_Prefetch_Only; }
 					cpu_Seq_Access = false;
 				}
 				else
 				{
 					cpu_Regs[15] += 2;
 
-					cpu_Instr_TMB_2 = cpu_Instr_TMB_1;
-					cpu_Instr_TMB_1 = cpu_Instr_TMB_0;
+					cpu_Instr_2 = cpu_Instr_1;
+					cpu_Instr_1 = cpu_Instr_0;
 
 					if (cpu_IRQ_Input_Use && !cpu_FlagI_Old) { cpu_Instr_Type = cpu_Prefetch_IRQ; }
 					else { cpu_Decode_TMB(); }
@@ -4118,14 +4048,14 @@ namespace GBAHawk
 
 				if (cpu_Invalidate_Pipeline)
 				{
-					cpu_Instr_Type = cpu_Prefetch_Only_1_ARM;
+					cpu_Instr_Type = cpu_Prefetch_Only;
 				}
 				else
 				{
 					// A memory access cycle could be saved here, but the GBA does not seem to implement it
 					// next instruction was already prefetched, decode it here
-					cpu_Instr_ARM_2 = cpu_Instr_ARM_1;
-					cpu_Instr_ARM_1 = cpu_Instr_ARM_0;
+					cpu_Instr_2 = cpu_Instr_1;
+					cpu_Instr_1 = cpu_Instr_0;
 
 					if (cpu_LDM_Glitch_Mode)
 					{
@@ -4152,14 +4082,14 @@ namespace GBAHawk
 
 				if (cpu_Invalidate_Pipeline)
 				{
-					cpu_Instr_Type = cpu_Prefetch_Pipeline_Refill_TMB;
+					cpu_Instr_Type = cpu_Prefetch_Only;
 				}
 				else
 				{
 					// A memory access cycle could be saved here, but the GBA does not seem to implement it
 					// next instruction was already prefetched, decode it here
-					cpu_Instr_TMB_2 = cpu_Instr_TMB_1;
-					cpu_Instr_TMB_1 = cpu_Instr_TMB_0;
+					cpu_Instr_2 = cpu_Instr_1;
+					cpu_Instr_1 = cpu_Instr_0;
 
 					if (cpu_IRQ_Input_Use && !cpu_FlagIget()) { cpu_Instr_Type = cpu_Prefetch_IRQ; }
 					else { cpu_Decode_TMB(); }
@@ -4244,16 +4174,16 @@ namespace GBAHawk
 							// Invalidate instruction pipeline if necessary
 							if (cpu_Clear_Pipeline)
 							{
-								if (cpu_Thumb_Mode) { cpu_Instr_Type = cpu_Prefetch_Pipeline_Refill_TMB; }
-								else { cpu_Instr_Type = cpu_Prefetch_Only_1_ARM; }
+								if (cpu_Thumb_Mode) { cpu_Instr_Type = cpu_Prefetch_Only; }
+								else { cpu_Instr_Type = cpu_Prefetch_Only; }
 								cpu_Seq_Access = false;
 							}
 							else
 							{
 								cpu_Regs[15] += 4;
 
-								cpu_Instr_ARM_2 = cpu_Instr_ARM_1;
-								cpu_Instr_ARM_1 = cpu_Instr_ARM_0;
+								cpu_Instr_2 = cpu_Instr_1;
+								cpu_Instr_1 = cpu_Instr_0;
 
 								if (cpu_IRQ_Input_Use && !cpu_FlagI_Old) { cpu_Instr_Type = cpu_Prefetch_IRQ; }
 								else { cpu_Decode_ARM(); }
@@ -4295,16 +4225,16 @@ namespace GBAHawk
 							// Invalidate instruction pipeline if necessary
 							if (cpu_Clear_Pipeline)
 							{
-								if (cpu_Thumb_Mode) { cpu_Instr_Type = cpu_Prefetch_Pipeline_Refill_TMB; }
-								else { cpu_Instr_Type = cpu_Prefetch_Only_1_ARM; }
+								if (cpu_Thumb_Mode) { cpu_Instr_Type = cpu_Prefetch_Only; }
+								else { cpu_Instr_Type = cpu_Prefetch_Only; }
 								cpu_Seq_Access = false;
 							}
 							else
 							{
 								cpu_Regs[15] += 2;
 
-								cpu_Instr_TMB_2 = cpu_Instr_TMB_1;
-								cpu_Instr_TMB_1 = cpu_Instr_TMB_0;
+								cpu_Instr_2 = cpu_Instr_1;
+								cpu_Instr_1 = cpu_Instr_0;
 
 								if (cpu_IRQ_Input_Use && !cpu_FlagI_Old) { cpu_Instr_Type = cpu_Prefetch_IRQ; }
 								else { cpu_Decode_TMB(); }
@@ -4323,14 +4253,14 @@ namespace GBAHawk
 
 							if (cpu_Invalidate_Pipeline)
 							{
-								cpu_Instr_Type = cpu_Prefetch_Only_1_ARM;
+								cpu_Instr_Type = cpu_Prefetch_Only;
 							}
 							else
 							{
 								// A memory access cycle could be saved here, but the GBA does not seem to implement it
 								// next instruction was already prefetched, decode it here
-								cpu_Instr_ARM_2 = cpu_Instr_ARM_1;
-								cpu_Instr_ARM_1 = cpu_Instr_ARM_0;
+								cpu_Instr_2 = cpu_Instr_1;
+								cpu_Instr_1 = cpu_Instr_0;
 
 								if (cpu_LDM_Glitch_Mode)
 								{
@@ -4357,14 +4287,14 @@ namespace GBAHawk
 
 							if (cpu_Invalidate_Pipeline)
 							{
-								cpu_Instr_Type = cpu_Prefetch_Pipeline_Refill_TMB;
+								cpu_Instr_Type = cpu_Prefetch_Only;
 							}
 							else
 							{
 								// A memory access cycle could be saved here, but the GBA does not seem to implement it
 								// next instruction was already prefetched, decode it here
-								cpu_Instr_TMB_2 = cpu_Instr_TMB_1;
-								cpu_Instr_TMB_1 = cpu_Instr_TMB_0;
+								cpu_Instr_2 = cpu_Instr_1;
+								cpu_Instr_1 = cpu_Instr_0;
 
 								if (cpu_IRQ_Input_Use && !cpu_FlagIget()) { cpu_Instr_Type = cpu_Prefetch_IRQ; }
 								else { cpu_Decode_TMB(); }
