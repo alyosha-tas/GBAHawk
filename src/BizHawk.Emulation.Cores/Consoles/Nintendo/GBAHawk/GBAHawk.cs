@@ -360,7 +360,7 @@ namespace BizHawk.Emulation.Cores.Nintendo.GBA
 		}
 
 		private IntPtr GBA_Pntr { get; set; } = IntPtr.Zero;
-		private byte[] GBA_core = new byte[0xB0000];
+		private byte[] GBA_core = new byte[0x100000];
 
 		private readonly GBA_ControllerDeck _controllerDeck;
 

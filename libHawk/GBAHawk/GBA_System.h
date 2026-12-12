@@ -63,6 +63,7 @@ namespace GBAHawk
 	# pragma region General System and Prefetch
 
 		uint32_t video_buffer[240 * 160] = { };
+		uint32_t ghost_buffer[240 * 160] = { };
 
 		uint32_t GBP_TRansfer_List[18] = { 0x0000494E, 0x0000494E, 0xB6B1494E, 0xB6B1544E, 0xABB1544E, 0xABB14E45, 0xB1BA4E45, 0xB1BA4F44, 0xB0BB4F44,
 										   0xB0BB8002, 0x10000010, 0x20000013, 0x30000003, 0x30000003, 0x30000003, 0x30000003, 0x30000003, 0x00000000 };
@@ -8274,6 +8275,9 @@ namespace GBAHawk
 			saver = int_saver(pre_Fetch_Cnt, saver);
 			saver = int_saver(pre_Fetch_Wait, saver);
 
+			// save past frame for blending
+			saver = int_array_saver(ghost_buffer, saver, 240 * 160);
+
 			if (Cart_RAM_Length != 0)
 			{
 				saver = byte_array_saver(Cart_RAM, saver, Cart_RAM_Length);
@@ -8384,6 +8388,9 @@ namespace GBAHawk
 
 			loader = int_loader(&pre_Fetch_Cnt, loader);
 			loader = int_loader(&pre_Fetch_Wait, loader);
+
+			// load past frame for blending
+			loader = int_array_loader(ghost_buffer, loader, 240 * 160);
 
 			if (Cart_RAM_Length != 0)
 			{	

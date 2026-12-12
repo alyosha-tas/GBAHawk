@@ -37,6 +37,9 @@ namespace GBAHawk
 		GBA_System GBA;
 		Mappers* Mapper;
 
+		// For LCD Ghisting
+		bool Do_Blend = false;
+
 		void Load_BIOS(uint8_t* bios)
 		{
 			std::memcpy(GBA.BIOS, bios, 0x4000);
@@ -355,17 +358,64 @@ namespace GBAHawk
 			return GBA.Is_Lag;
 		}
 
-		void GetVideo(uint32_t* dest) 
+		void SetVideoBlend(bool blend)
 		{
+			Do_Blend = blend;
+		}
+
+		void GetVideo(uint32_t* dest) 
+		{		
 			uint32_t* src = GBA.video_buffer;
 			uint32_t* dst = dest;
 
-			std::memcpy(dst, src, sizeof (uint32_t) * 240 * 160);
-
-			// blank the screen
-			for (int i = 0; i < 240 * 160; i++)
+			if (Do_Blend)
 			{
-				GBA.video_buffer[i] = 0xFFF8F8F8;
+				uint32_t r, g, b;
+				uint32_t r_o, g_o, b_o;
+				uint32_t r_n, g_n, b_n;
+
+				uint32_t old_color;
+
+				for (int i = 0; i < 240 * 160; i++)
+				{
+					old_color = GBA.video_buffer[i];
+
+					r = GBA.video_buffer[i] & 0xFF;
+					g = (GBA.video_buffer[i] >> 8) & 0xFF;
+					b = (GBA.video_buffer[i] >> 16) & 0xFF;
+
+					// assume half brightness for now
+					r_o = (GBA.ghost_buffer[i] & 0xC0);
+					g_o = (GBA.ghost_buffer[i] >> 8) & 0xC0;
+					b_o = (GBA.ghost_buffer[i] >> 16) & 0xC0;
+
+					GBA.ghost_buffer[i] = old_color;
+
+					if (r >= r_o) { r_n = r; }
+					else { r_n = r_o; }
+
+					if (g >= g_o) { g_n = g; }
+					else { g_n = g_o; }
+
+					if (b >= b_o) { b_n = b; }
+					else { b_n = b_o; }
+
+					GBA.video_buffer[i] = (uint32_t)(0xFF000000 | r_n | (g_n << 8) | (b_n << 16));
+
+					dst[i] = src[i];
+					// blank the screen
+					GBA.video_buffer[i] = 0xFFF8F8F8;
+				}
+			}
+			else
+			{
+				for (int i = 0; i < 240 * 160; i++)
+				{
+					dst[i] = src[i];
+					GBA.ghost_buffer[i] = GBA.video_buffer[i];
+					// blank the screen
+					GBA.video_buffer[i] = 0xFFF8F8F8;
+				}
 			}
 		}
 

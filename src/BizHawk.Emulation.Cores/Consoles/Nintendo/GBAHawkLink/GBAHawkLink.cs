@@ -524,7 +524,7 @@ namespace BizHawk.Emulation.Cores.Nintendo.GBALink
 		}
 
 		private IntPtr GBA_Pntr { get; set; } = IntPtr.Zero;
-		private byte[] GBA_core = new byte[0xB0000 * 4];
+		private byte[] GBA_core = new byte[0x100000 * 4];
 
 		private readonly GBALink_ControllerDeck _controllerDeck;
 

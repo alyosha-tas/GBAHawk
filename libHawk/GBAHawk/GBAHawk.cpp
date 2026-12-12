@@ -82,6 +82,12 @@ GBAHawk_EXPORT bool GBA_subframe_advance(GBACore* p, uint16_t ctrl1, uint16_t ac
 	return p->SubFrameAdvance(ctrl1, accx, accy, solar, render, sound, do_reset, reset_cycle);
 }
 
+// set blending of video output
+GBAHawk_EXPORT void GBA_set_video_blend(GBACore* p, bool blend)
+{
+	p->SetVideoBlend(blend);
+}
+
 // send video data to external video provider
 GBAHawk_EXPORT void GBA_get_video(GBACore* p, uint32_t* dest)
 {

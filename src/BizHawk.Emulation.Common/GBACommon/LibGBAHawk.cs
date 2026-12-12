@@ -62,6 +62,9 @@ namespace BizHawk.Emulation.Cores.Nintendo.GBA.Common
 		[return: MarshalAs(UnmanagedType.I1)]
 		public static extern void GBA_get_video(IntPtr core, int[] videobuf);
 
+		[DllImport(lib, CallingConvention = cc)]
+		public static extern void GBA_set_video_blend(IntPtr core, bool blend);
+
 
 		[DllImport(lib, CallingConvention = cc)]
 		public static extern uint GBA_get_audio(IntPtr core, int[] aud_buf_L, ref uint n_samp_L, int[] aud_buf_R, ref uint n_samp_R);

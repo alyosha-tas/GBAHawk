@@ -2405,7 +2405,7 @@ namespace GBAHawk
 						cpu_Regs[15] += 4;
 					}
 
-					if (cpu_Thumb_Mode != cpu_Thumb_Mode)
+					if (cpu_Thumb_Mode != cpu_Thumb_Mode_Old)
 					{
 						// invalidate the instruction pipeline
 						cpu_Instr_Type = cpu_Prefetch_Only;
