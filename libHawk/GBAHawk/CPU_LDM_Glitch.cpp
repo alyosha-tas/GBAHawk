@@ -739,7 +739,7 @@ namespace GBAHawk
 
 								// MRC load, MCR store
 								cpu_LS_Is_Load = ((cpu_Instr_2 & 0x100000) == 0x100000);
-								cpu_Next_Load_Store_Type = cpu_Load_Store_CPR_ARM;
+								cpu_Next_Load_Store_Type = cpu_Load_Store_CPR;
 
 								cpu_Temp_Reg_Ptr = (cpu_Instr_2 >> 12) & 0xF;
 							}
@@ -918,8 +918,8 @@ namespace GBAHawk
 			case 0x6:
 			case 0x7:
 				// Swap
-				cpu_Instr_Type = cpu_Prefetch_Swap_ARM;
-				cpu_Next_Load_Store_Type = cpu_Swap_ARM;
+				cpu_Instr_Type = cpu_Prefetch_Swap;
+				cpu_Next_Load_Store_Type = cpu_Swap;
 
 				cpu_Base_Reg = cpu_LDM_Glitch_Get_Reg((cpu_Instr_2 >> 16) & 0xF);
 				cpu_Base_Reg_2 = ((cpu_Instr_2 >> 12) & 0xF);

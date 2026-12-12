@@ -3000,7 +3000,7 @@ namespace GBAHawk
 				}
 				break;
 
-			case cpu_Load_Store_CPR_ARM:
+			case cpu_Load_Store_CPR:
 				// Simulates loads/stores using CP14
 				if (cpu_Fetch_Cnt == 0)
 				{
@@ -3045,7 +3045,11 @@ namespace GBAHawk
 						cpu_Instr_1 = cpu_Instr_0;
 
 						if (cpu_IRQ_Input_Use && !cpu_FlagIget()) { cpu_Instr_Type = cpu_Prefetch_IRQ; }
-						else { cpu_Decode_ARM(); }
+						else
+						{
+							if (cpu_Thumb_Mode) { cpu_Decode_TMB(); }
+							else { cpu_Decode_ARM(); }
+						}
 					}
 
 					cpu_Seq_Access = false; // sequential access always false after memory access
@@ -3091,11 +3095,12 @@ namespace GBAHawk
 				}
 				break;
 
-			case cpu_Prefetch_Swap_ARM:
+			case cpu_Prefetch_Swap:
 				// First cycle of swap, locks the bus at the end of the cycle
 				if (cpu_Fetch_Cnt == 0)
 				{
-					cpu_Fetch_Wait = Wait_State_Access_32_Instr(cpu_Regs[15], cpu_Seq_Access);
+					if (cpu_Thumb_Mode) { cpu_Fetch_Wait = Wait_State_Access_16_Instr(cpu_Regs[15], cpu_Seq_Access); }
+					else { cpu_Fetch_Wait = Wait_State_Access_32_Instr(cpu_Regs[15], cpu_Seq_Access); }
 
 					cpu_IRQ_Input_Use = cpu_IRQ_Input;
 				}
@@ -3104,8 +3109,16 @@ namespace GBAHawk
 
 				if (cpu_Fetch_Cnt == cpu_Fetch_Wait)
 				{
-					cpu_Instr_0 = Read_Memory_32(cpu_Regs[15]);
-					cpu_Regs[15] += 4;
+					if (cpu_Thumb_Mode)
+					{
+						cpu_Instr_0 = Read_Memory_16(cpu_Regs[15]);
+						cpu_Regs[15] += 2;
+					}
+					else
+					{
+						cpu_Instr_0 = Read_Memory_32(cpu_Regs[15]);
+						cpu_Regs[15] += 4;
+					}
 
 					cpu_Instr_Type = cpu_Next_Load_Store_Type;
 					cpu_Seq_Access = false;
@@ -3118,7 +3131,7 @@ namespace GBAHawk
 				}
 				break;
 
-			case cpu_Swap_ARM:
+			case cpu_Swap:
 				// Swap data between registers and memory
 				// no intervening memory accesses can occur between the read and the write
 				// note that interrupts are checked on the last instruction cycle, handled in cpu_Internal_Can_Save
@@ -3368,9 +3381,6 @@ namespace GBAHawk
 			case cpu_Load_Store_Half_ARM_Spec_Bx:
 			case cpu_Load_Store_Byte_ARM_Spec_Bx:
 			case cpu_Multi_Load_Store_ARM_Spec_Bx:
-			case cpu_Load_Store_CPR_ARM_Spec_Bx:
-			case cpu_Prefetch_Swap_ARM_Spec_Bx:
-			case cpu_Swap_ARM_Spec_Bx:
 			case cpu_Prefetch_And_Branch_Ex_ARM_Spec_Bx:
 				cpu_ARM_Spec_Bx();
 				break;

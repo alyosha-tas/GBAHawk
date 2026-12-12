@@ -1699,10 +1699,10 @@ namespace GBAHawk
 		const static uint16_t cpu_Load_Store_Half_ARM = 9;
 		const static uint16_t cpu_Load_Store_Byte_ARM = 10;
 		const static uint16_t cpu_Multi_Load_Store_ARM = 11;
-		const static uint16_t cpu_Load_Store_CPR_ARM = 12;
+		const static uint16_t cpu_Load_Store_CPR = 12;
 		const static uint16_t cpu_Multiply = 13;
-		const static uint16_t cpu_Prefetch_Swap_ARM = 14;
-		const static uint16_t cpu_Swap_ARM = 15;
+		const static uint16_t cpu_Prefetch_Swap = 14;
+		const static uint16_t cpu_Swap = 15;
 		const static uint16_t cpu_Prefetch_And_Branch_Ex_ARM = 16;
 
 		// edge cases where Bx changed to thumb mode without a pipeline flush
@@ -1714,9 +1714,6 @@ namespace GBAHawk
 		const static uint16_t cpu_Load_Store_Half_ARM_Spec_Bx = 29;
 		const static uint16_t cpu_Load_Store_Byte_ARM_Spec_Bx = 30;
 		const static uint16_t cpu_Multi_Load_Store_ARM_Spec_Bx = 31;
-		const static uint16_t cpu_Load_Store_CPR_ARM_Spec_Bx = 32;
-		const static uint16_t cpu_Prefetch_Swap_ARM_Spec_Bx = 34;
-		const static uint16_t cpu_Swap_ARM_Spec_Bx = 35;
 		const static uint16_t cpu_Prefetch_And_Branch_Ex_ARM_Spec_Bx = 36;
 
 		const static uint16_t cpu_Prefetch_And_Load_Store_TMB = 44;

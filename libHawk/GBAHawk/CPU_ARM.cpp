@@ -776,7 +776,7 @@ namespace GBAHawk
 								
 								// MRC load, MCR store
 								cpu_LS_Is_Load = ((cpu_Instr_2 & 0x100000) == 0x100000);
-								cpu_Next_Load_Store_Type = cpu_Load_Store_CPR_ARM;
+								cpu_Next_Load_Store_Type = cpu_Load_Store_CPR;
 
 								cpu_Temp_Reg_Ptr = (cpu_Instr_2 >>12) & 0xF;
 							}
@@ -937,8 +937,8 @@ namespace GBAHawk
 			case 0x6:
 			case 0x7:
 				// Swap
-				cpu_Instr_Type = cpu_Prefetch_Swap_ARM;
-				cpu_Next_Load_Store_Type = cpu_Swap_ARM;
+				cpu_Instr_Type = cpu_Prefetch_Swap;
+				cpu_Next_Load_Store_Type = cpu_Swap;
 
 				cpu_Base_Reg_2 = (uint32_t)((cpu_Instr_2 >> 12) & 0xF);
 				cpu_Base_Reg = cpu_Regs[(uint32_t)((cpu_Instr_2 >> 16) & 0xF)];
@@ -1858,168 +1858,6 @@ namespace GBAHawk
 
 					cpu_Fetch_Cnt = 0;
 					cpu_Fetch_Wait = 0;
-				}
-				break;
-
-			case cpu_Load_Store_CPR_ARM_Spec_Bx:
-				// Simulates loads/stores using CP14
-				if (cpu_Fetch_Cnt == 0)
-				{
-					cpu_Fetch_Wait = 1;
-
-					cpu_IRQ_Input_Use = cpu_IRQ_Input;
-				}
-
-				cpu_Fetch_Cnt += 1;
-
-				if (cpu_Fetch_Cnt == cpu_Fetch_Wait)
-				{
-					if (cpu_LS_Is_Load)
-					{
-						cpu_ALU_Temp_Val = cpu_Last_Bus_Value;
-
-						if (cpu_Temp_Reg_Ptr == 15)
-						{
-							// update flags instead
-							cpu_FlagNset((cpu_ALU_Temp_Val & 0x80000000) == 0x80000000);
-							cpu_FlagZset((cpu_ALU_Temp_Val & 0x40000000) == 0x40000000);
-							cpu_FlagCset((cpu_ALU_Temp_Val & 0x20000000) == 0x20000000);
-							cpu_FlagVset((cpu_ALU_Temp_Val & 0x10000000) == 0x10000000);
-
-							cpu_Instr_Type = cpu_Internal_Can_Save;
-						}
-						else
-						{
-							// if the next cycle is a memory access, one cycle can be saved
-							cpu_Regs[cpu_Temp_Reg_Ptr] = cpu_ALU_Temp_Val;
-							cpu_Instr_Type = cpu_Internal_Can_Save;
-						}
-					}
-					else
-					{
-						// nothing happens except a bus update
-						cpu_Last_Bus_Value = cpu_Regs[cpu_Temp_Reg_Ptr];
-
-						// when writing, there is no last internal cycle, proceed to the next instruction
-						// also check for interrupts
-						cpu_Instr_2 = cpu_Instr_1;
-						cpu_Instr_1 = cpu_Instr_0;
-
-						if (cpu_IRQ_Input_Use && !cpu_FlagIget()) { cpu_Instr_Type = cpu_Prefetch_IRQ; }
-						else { cpu_Decode_TMB(); }
-					}
-
-					cpu_Seq_Access = false; // sequential access always false after memory access
-					cpu_Fetch_Cnt = 0;
-					cpu_Fetch_Wait = 0;
-				}
-				break;
-
-			case cpu_Prefetch_Swap_ARM_Spec_Bx:
-				// First cycle of swap, locks the bus at the end of the cycle
-				if (cpu_Fetch_Cnt == 0)
-				{
-					cpu_Fetch_Wait = Wait_State_Access_16_Instr(cpu_Regs[15], cpu_Seq_Access);
-
-					cpu_IRQ_Input_Use = cpu_IRQ_Input;
-				}
-
-				cpu_Fetch_Cnt += 1;
-
-				if (cpu_Fetch_Cnt == cpu_Fetch_Wait)
-				{
-					cpu_Instr_0 = Read_Memory_16(cpu_Regs[15]);
-					cpu_Regs[15] += 2;
-
-					// adjust for special Bx case
-					cpu_Instr_Type = cpu_Next_Load_Store_Type + 20;
-					cpu_Seq_Access = false;
-
-					// Lock the bus
-					cpu_Swap_Lock = true;
-
-					cpu_Fetch_Cnt = 0;
-					cpu_Fetch_Wait = 0;
-				}
-				break;
-
-			case cpu_Swap_ARM_Spec_Bx:
-				// Swap data between registers and memory
-				// no intervening memory accesses can occur between the read and the write
-				// note that interrupts are checked on the last instruction cycle, handled in cpu_Internal_Can_Save
-				if (cpu_Fetch_Cnt == 0)
-				{
-					// need this here for the 32 bit wait state processor in case VRAM and PALRAM accesses are interrupted
-					cpu_LS_Is_Load = !cpu_Swap_Store;
-
-					if ((cpu_Instr_2 & 0x00400000) == 0x00400000)
-					{
-						cpu_Fetch_Wait = Wait_State_Access_32(cpu_Base_Reg, cpu_Seq_Access);
-					}
-					else
-					{
-						cpu_Fetch_Wait = Wait_State_Access_8(cpu_Base_Reg, cpu_Seq_Access);
-					}
-				}
-
-				cpu_Fetch_Cnt += 1;
-
-				if (cpu_Fetch_Cnt == cpu_Fetch_Wait)
-				{
-					if (cpu_Swap_Store)
-					{
-						if ((cpu_Instr_2 & 0x00400000) == 0x00400000)
-						{
-							Write_Memory_8(cpu_Base_Reg, (uint8_t)cpu_Regs[cpu_Temp_Reg_Ptr]);
-						}
-						else
-						{
-							Write_Memory_32(cpu_Base_Reg, cpu_Regs[cpu_Temp_Reg_Ptr]);
-						}
-
-						cpu_Regs[cpu_Base_Reg_2] = cpu_Temp_Data;
-
-						cpu_Instr_Type = cpu_Internal_Can_Save;
-						cpu_Invalidate_Pipeline = (cpu_Base_Reg_2 == 15);
-
-						// unlock the bus
-						cpu_Swap_Lock = false;
-					}
-					else
-					{
-						if ((cpu_Instr_2 & 0x00400000) == 0x00400000)
-						{
-							cpu_Temp_Data = Read_Memory_8(cpu_Base_Reg);
-						}
-						else
-						{
-							// deal with misaligned accesses
-							cpu_Temp_Addr = cpu_Base_Reg;
-
-							if ((cpu_Temp_Addr & 3) == 0)
-							{
-								cpu_Temp_Data = Read_Memory_32(cpu_Temp_Addr);
-							}
-							else
-							{
-								cpu_ALU_Temp_Val = Read_Memory_32(cpu_Temp_Addr);
-
-								for (int i = 0; i < (cpu_Temp_Addr & 3); i++)
-								{
-									cpu_ALU_Temp_Val = (uint32_t)((cpu_ALU_Temp_Val >> 8) | ((cpu_ALU_Temp_Val & 0xFF) << 24));
-								}
-
-								cpu_Temp_Data = cpu_ALU_Temp_Val;
-							}
-						}
-
-						cpu_Swap_Store = true;
-					}
-
-					cpu_Fetch_Cnt = 0;
-					cpu_Fetch_Wait = 0;
-
-					cpu_Seq_Access = false;
 				}
 				break;
 
