@@ -32,7 +32,6 @@ using namespace std;
 */
 
 //Message_String = "Complete: " + to_string(ser_GBP_Transfer_Count) + " " + to_string(ser_Data_0 & 0xFF) + " " + to_string(CycleCount);
-
 //MessageCallback(Message_String.length());
 
 namespace GBAHawk

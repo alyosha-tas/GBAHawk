@@ -118,8 +118,8 @@ namespace BizHawk.Emulation.Cores.Nintendo.GBA.Common
 
 
 		[DllImport(lib, CallingConvention = cc)]
-		public static extern void GBA_setrumblecallback(IntPtr core, RumbleCallback callbackA, RumbleCallback callbackB,
-																	 RumbleCallback callbackC, RumbleCallback callbackD);
+		public static extern void GBALink_setrumblecallback(IntPtr core, RumbleCallback callbackA, RumbleCallback callbackB,
+																		RumbleCallback callbackC, RumbleCallback callbackD);
 
 		[DllImport(lib, CallingConvention = cc)]
 		public static extern int GBALink_getheaderlength(IntPtr core);

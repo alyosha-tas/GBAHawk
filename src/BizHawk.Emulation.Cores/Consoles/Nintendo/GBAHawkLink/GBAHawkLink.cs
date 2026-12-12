@@ -366,7 +366,7 @@ namespace BizHawk.Emulation.Cores.Nintendo.GBALink
 			rumblecbC = MakeRumbleC;
 			rumblecbD = MakeRumbleD;
 
-			LibGBAHawkLink.GBA_setrumblecallback(GBA_Pntr, rumblecbA, rumblecbB, rumblecbC, rumblecbD);
+			LibGBAHawkLink.GBALink_setrumblecallback(GBA_Pntr, rumblecbA, rumblecbB, rumblecbC, rumblecbD);
 
 			GBA_message_L = GetMessage_L;
 			GBA_message_A = GetMessage_A;
@@ -538,10 +538,10 @@ namespace BizHawk.Emulation.Cores.Nintendo.GBALink
 
 		private LibGBAHawkLink.TraceCallback tracecb;
 
-		private LibGBAHawkLink.RumbleCallback rumblecbA;
-		private LibGBAHawkLink.RumbleCallback rumblecbB;
-		private LibGBAHawkLink.RumbleCallback rumblecbC;
-		private LibGBAHawkLink.RumbleCallback rumblecbD;
+		private LibGBAHawkLink.RumbleCallback rumblecbA = null;
+		private LibGBAHawkLink.RumbleCallback rumblecbB = null;
+		private LibGBAHawkLink.RumbleCallback rumblecbC = null;
+		private LibGBAHawkLink.RumbleCallback rumblecbD = null;
 
 		// these will be constant values assigned during core construction
 		private int Header_Length;
