@@ -3845,7 +3845,7 @@ namespace GBAHawk
 
 					cpu_Regs[15] = cpu_Temp_Reg;
 
-					cpu_FlagTset((cpu_Regs[cpu_Base_Reg] & 1) == 1);
+					cpu_FlagTset((cpu_Temp_Data & 1) == 1);
 					cpu_Thumb_Mode = cpu_FlagTget();
 
 					// Invalidate instruction pipeline
@@ -4129,8 +4129,9 @@ namespace GBAHawk
 
 					if (cpu_LDM_Glitch_Mode)
 					{
-						if (cpu_IRQ_Input_Use && !cpu_FlagIget()) { cpu_Instr_Type = cpu_Prefetch_IRQ; cpu_LDM_Glitch_Mode = false; }
-						else { cpu_LDM_Glitch_Decode_ARM(); cpu_LDM_Glitch_Mode = false; }
+						if (cpu_IRQ_Input_Use && !cpu_FlagIget()) { cpu_Instr_Type = cpu_Prefetch_IRQ; }
+						else { cpu_LDM_Glitch_Decode_ARM(); }
+						cpu_LDM_Glitch_Mode = false;
 					}
 					else
 					{
@@ -4162,6 +4163,7 @@ namespace GBAHawk
 
 					if (cpu_IRQ_Input_Use && !cpu_FlagIget()) { cpu_Instr_Type = cpu_Prefetch_IRQ; }
 					else { cpu_Decode_TMB(); }
+					cpu_LDM_Glitch_Mode = false;
 				}
 
 				cpu_Invalidate_Pipeline = false;
@@ -4332,8 +4334,9 @@ namespace GBAHawk
 
 								if (cpu_LDM_Glitch_Mode)
 								{
-									if (cpu_IRQ_Input_Use && !cpu_FlagIget()) { cpu_Instr_Type = cpu_Prefetch_IRQ; cpu_LDM_Glitch_Mode = false; }
-									else { cpu_LDM_Glitch_Decode_ARM(); cpu_LDM_Glitch_Mode = false; }
+									if (cpu_IRQ_Input_Use && !cpu_FlagIget()) { cpu_Instr_Type = cpu_Prefetch_IRQ; }
+									else { cpu_LDM_Glitch_Decode_ARM(); }
+									cpu_LDM_Glitch_Mode = false;
 								}
 								else
 								{
@@ -4365,6 +4368,7 @@ namespace GBAHawk
 
 								if (cpu_IRQ_Input_Use && !cpu_FlagIget()) { cpu_Instr_Type = cpu_Prefetch_IRQ; }
 								else { cpu_Decode_TMB(); }
+								cpu_LDM_Glitch_Mode = false;
 							}
 
 							cpu_Invalidate_Pipeline = false;

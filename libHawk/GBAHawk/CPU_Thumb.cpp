@@ -463,63 +463,67 @@ namespace GBAHawk
 						else
 						{
 							// High Regs / Branch and exchange
+							cpu_Base_Reg = (cpu_Instr_TMB_2 & 0x7) + ((cpu_Instr_TMB_2 >> 4) & 0x8);
+							cpu_Base_Reg_2 = ((cpu_Instr_TMB_2 >> 3) & 0xF);
+
+							// LDM glitch can happen from pathological Bx
+							if (cpu_LDM_Glitch_Mode)
+							{
+								cpu_Temp_Reg = cpu_LDM_Glitch_Get_Reg(cpu_Base_Reg);
+								cpu_Temp_Data = cpu_LDM_Glitch_Get_Reg(cpu_Base_Reg_2);
+							}
+							else
+							{
+								cpu_Temp_Reg = cpu_Regs[cpu_Base_Reg];
+								cpu_Temp_Data = cpu_Regs[cpu_Base_Reg_2];
+							}
+
 							switch ((cpu_Instr_TMB_2 >> 8) & 3)
 							{
 								case 0:
 									// Add but no flags change
 									// unpredictable if both registers are low registers?
-									cpu_Base_Reg = (cpu_Instr_TMB_2 & 0x7) + ((cpu_Instr_TMB_2 >> 4) & 0x8);
-
-									cpu_Base_Reg_2 = ((cpu_Instr_TMB_2 >> 3) & 0xF);
-
 									if (cpu_Base_Reg == 0xF)
 									{
-										// this becomes a branch
+										// this becomes a branch									
 										cpu_Instr_Type = cpu_Internal_And_Branch_1_TMB;
-										cpu_Temp_Reg = (uint32_t)(cpu_Regs[cpu_Base_Reg] + cpu_Regs[cpu_Base_Reg_2]);
+										cpu_Temp_Reg = (uint32_t)(cpu_Temp_Reg + cpu_Temp_Data);
 									}
 									else
 									{
 										cpu_Instr_Type = cpu_Internal_And_Prefetch_TMB;
-										cpu_Regs[cpu_Base_Reg] = (uint32_t)(cpu_Regs[cpu_Base_Reg] + cpu_Regs[cpu_Base_Reg_2]);
+										cpu_Regs[cpu_Base_Reg] = (uint32_t)(cpu_Temp_Reg + cpu_Temp_Data);
 									}
 									break;
 
 								case 1:
 									cpu_Instr_Type = cpu_Internal_And_Prefetch_TMB;
 
-									// Sub but no flags change
+									// CMP but no flags change
 									// unpredictable if first register is 15?
-									cpu_Base_Reg = (cpu_Instr_TMB_2 & 0x7) + ((cpu_Instr_TMB_2 >> 4) & 0x8);
-
-									cpu_Base_Reg_2 = ((cpu_Instr_TMB_2 >> 3) & 0xF);
-
-									cpu_ALU_Long_Result = cpu_Regs[cpu_Base_Reg];
-									cpu_ALU_Long_Result -= cpu_Regs[cpu_Base_Reg_2];
+									cpu_ALU_Long_Result = cpu_Temp_Reg;
+									cpu_ALU_Long_Result -= cpu_Temp_Data;
 
 									cpu_FlagCset((cpu_ALU_Long_Result & cpu_Carry_Compare) != cpu_Carry_Compare);
 
 									cpu_ALU_Long_Result &= cpu_Cast_Int;
 
-									cpu_FlagVset(cpu_Calc_V_Flag_Sub(cpu_Regs[cpu_Base_Reg], cpu_Regs[cpu_Base_Reg_2], (uint32_t)cpu_ALU_Long_Result));
+									cpu_FlagVset(cpu_Calc_V_Flag_Sub(cpu_Temp_Reg, cpu_Temp_Data, (uint32_t)cpu_ALU_Long_Result));
 									cpu_FlagNset((cpu_ALU_Long_Result & cpu_Neg_Compare) == cpu_Neg_Compare);
 									cpu_FlagZset(cpu_ALU_Long_Result == 0);
 									break;
 
 								case 2:
-									cpu_Base_Reg = (cpu_Instr_TMB_2 & 0x7) + ((cpu_Instr_TMB_2 >> 4) & 0x8);
-
-									cpu_Temp_Reg = cpu_Regs[((cpu_Instr_TMB_2 >> 3) & 0xF)];
-									
 									if (cpu_Base_Reg == 0xF)
 									{
 										// this becomes a branch
 										cpu_Instr_Type = cpu_Internal_And_Branch_1_TMB;
+										cpu_Temp_Reg = cpu_Temp_Data;
 									}
 									else
 									{
 										cpu_Instr_Type = cpu_Internal_And_Prefetch_TMB;
-										cpu_Regs[cpu_Base_Reg] = cpu_Temp_Reg;
+										cpu_Regs[cpu_Base_Reg] = cpu_Temp_Data;
 									}
 									break;
 
@@ -529,9 +533,7 @@ namespace GBAHawk
 									cpu_Instr_Type = cpu_Prefetch_And_Branch_Ex_TMB;
 
 									// Branch and exchange mode (possibly)
-									cpu_Base_Reg = ((cpu_Instr_TMB_2 >> 3) & 0xF);
-
-									cpu_Temp_Reg = (cpu_Regs[cpu_Base_Reg] & 0xFFFFFFFE);
+									cpu_Temp_Reg = cpu_Temp_Data & 0xFFFFFFFE;
 									break;
 							}
 						}

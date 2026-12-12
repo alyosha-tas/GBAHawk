@@ -1888,7 +1888,7 @@ namespace GBAHawk
 
 					// always incrementing since addresses always start at the lowest one
 					// always after because 'before' cases built into address at initialization
-					cpu_Temp_Addr += 2;
+					cpu_Temp_Addr += 4;
 
 					cpu_Multi_List_Ptr++;
 
@@ -1900,8 +1900,7 @@ namespace GBAHawk
 						// note that reg 15 cannot be used if swapping out regs, so glitch mode can only be enterred in ARM mode
 						if (cpu_Multi_Swap)
 						{
-							// TODO: are there any cases of LDM glitch in Thumb mode in this case?
-							cpu_LDM_Glitch_Mode = false;
+							cpu_LDM_Glitch_Mode = true;
 
 							cpu_Swap_Regs(cpu_Temp_Mode, false, false);
 						}
@@ -1910,7 +1909,7 @@ namespace GBAHawk
 						{
 							if ((cpu_Regs_To_Access[cpu_Multi_List_Ptr - 1] == 15) || (cpu_Overwrite_Base_Reg && (cpu_Base_Reg == 15)))
 							{
-								// if S bit set in the instruction (can only happen in TMB mode) copy SPSR to CPSR
+								// if S bit set in the instruction (can only happen in ARM mode) copy SPSR to CPSR
 								if (cpu_Multi_S_Bit)
 								{
 									cpu_Regs[16] = cpu_Regs[17];
@@ -1930,7 +1929,7 @@ namespace GBAHawk
 								cpu_Seq_Access = false;
 
 								if (cpu_Thumb_Mode) { cpu_Instr_Type = cpu_Internal_Can_Save_TMB; }
-								else { cpu_Instr_Type = cpu_Internal_Can_Save_TMB; }
+								else { cpu_Instr_Type = cpu_Internal_Can_Save_ARM; }
 							}
 							else
 							{
