@@ -61,7 +61,14 @@ namespace GBAHawk
 
 	void GBA_System::cpu_Decode_ARM()
 	{
-		if (TraceCallback) TraceCallback(0);
+		bool temp_thumb = cpu_Thumb_Mode;
+		
+		if (TraceCallback)
+		{
+			cpu_Thumb_Mode = false;
+			TraceCallback(0);
+			cpu_Thumb_Mode = temp_thumb;
+		}
 
 		// local variables not stated (evaluated each time)
 		int ofst = 0;
@@ -365,7 +372,7 @@ namespace GBAHawk
 
 								if (((cpu_Instr_2 >> 21) & 1) == 1)
 								{
-									cpu_Instr_Type = cpu_Internal_And_Prefetch_3_ARM;
+									cpu_Instr_Type = cpu_Internal_And_Prefetch_3;
 									cpu_Exec_ARM = cpu_ARM_MSR;
 								}
 								else
@@ -447,7 +454,7 @@ namespace GBAHawk
 								cpu_Exec_ARM = cpu_ARM_MSR_Glitchy;
 								break;
 							case 0x9:
-								cpu_Instr_Type = cpu_Internal_And_Prefetch_3_ARM;
+								cpu_Instr_Type = cpu_Internal_And_Prefetch_3;
 								cpu_Exec_ARM = cpu_ARM_MSR;
 								break;
 							case 0xA:
@@ -456,7 +463,7 @@ namespace GBAHawk
 								cpu_Exec_ARM = cpu_ARM_MSR_Glitchy;
 								break;
 							case 0xB:
-								cpu_Instr_Type = cpu_Internal_And_Prefetch_3_ARM;
+								cpu_Instr_Type = cpu_Internal_And_Prefetch_3;
 								cpu_Exec_ARM = cpu_ARM_MSR;
 								break;
 						}
@@ -1206,6 +1213,7 @@ namespace GBAHawk
 				break;
 
 			case cpu_ARM_MSR:
+				cpu_Thumb_Mode_Old = cpu_Thumb_Mode;
 				cpu_FlagI_Old = cpu_FlagIget();
 				
 				if ((cpu_Instr_2 & 0x10000) == 0x10000) { byte_mask |= 0x000000FF; }
@@ -1255,6 +1263,7 @@ namespace GBAHawk
 						cpu_Regs[17] = (cpu_Regs[17] & ~total_mask) | (cpu_ALU_Temp_Val & total_mask);
 					}
 				}
+				cpu_Thumb_Mode = cpu_FlagTget();
 				break;
 
 			case cpu_ARM_MSR_Glitchy:
@@ -1296,48 +1305,6 @@ namespace GBAHawk
 	{
 		switch (cpu_Instr_Type)
 		{
-			case cpu_Internal_And_Prefetch_3_ARM_Spec_Bx:
-				// This code path comes from instructions that modify CPSR (only from ARM mode)
-				// if we end up in thumb state, invalidate instruction pipeline
-				// otherwise check interrupts
-				// NOTE: Here we must use the old value of the I flag (taken care of during decode)
-				if (cpu_Fetch_Cnt == 0)
-				{
-					cpu_Fetch_Wait = Wait_State_Access_16_Instr(cpu_Regs[15], cpu_Seq_Access);
-
-					cpu_IRQ_Input_Use = cpu_IRQ_Input;
-				}
-
-				cpu_Fetch_Cnt += 1;
-
-				if (cpu_Fetch_Cnt == cpu_Fetch_Wait)
-				{
-					cpu_Instr_0 = Read_Memory_16(cpu_Regs[15]);
-					cpu_Regs[15] += 2;
-
-					if (!cpu_Thumb_Mode)
-					{
-						// invalidate the instruction pipeline
-						cpu_Instr_Type = cpu_Prefetch_Only;
-
-						cpu_Seq_Access = false;
-					}
-					else
-					{
-						cpu_Instr_2 = cpu_Instr_1;
-						cpu_Instr_1 = cpu_Instr_0;
-
-						if (cpu_IRQ_Input_Use && !cpu_FlagI_Old) { cpu_Instr_Type = cpu_Prefetch_IRQ; }
-						else { cpu_Decode_TMB(); }
-
-						cpu_Seq_Access = true;
-					}
-
-					cpu_Fetch_Cnt = 0;
-					cpu_Fetch_Wait = 0;
-				}
-				break;
-
 			case cpu_Prefetch_And_Load_Store_ARM_Spec_Bx:
 				// First cycle of load / store, cannot be interrupted (if executed), prefetch occurs
 				if (cpu_Fetch_Cnt == 0)

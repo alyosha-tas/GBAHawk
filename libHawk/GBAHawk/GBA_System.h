@@ -1690,7 +1690,7 @@ namespace GBAHawk
 		// Instruction types
 		const static uint16_t cpu_Internal_And_Prefetch = 0;
 		const static uint16_t cpu_Internal_And_Prefetch_2 = 1;
-		const static uint16_t cpu_Internal_And_Prefetch_3_ARM = 2;
+		const static uint16_t cpu_Internal_And_Prefetch_3 = 2;
 		const static uint16_t cpu_Internal_And_Branch_1 = 3;
 		const static uint16_t cpu_Internal_And_Branch_2 = 4;
 		const static uint16_t cpu_Internal_And_Branch_3 = 5;
@@ -1707,7 +1707,6 @@ namespace GBAHawk
 		const static uint16_t cpu_Prefetch_And_Branch_Ex_ARM = 16;
 
 		// edge cases where Bx changed to thumb mode without a pipeline flush
-		const static uint16_t cpu_Internal_And_Prefetch_3_ARM_Spec_Bx = 22;
 		const static uint16_t cpu_Prefetch_And_Load_Store_ARM_Spec_Bx = 27;
 		const static uint16_t cpu_Load_Store_Word_ARM_Spec_Bx = 28;
 		const static uint16_t cpu_Load_Store_Half_ARM_Spec_Bx = 29;
@@ -1729,7 +1728,7 @@ namespace GBAHawk
 		const static uint16_t cpu_Internal_Reset_2 = 61;
 
 		// These operations are all internal cycles, they can take place whilea DMA is occuring
-		const static uint16_t cpu_Internal_And_Branch_4_ARM = 62;
+		const static uint16_t cpu_Internal_And_Branch_4 = 62;
 		const static uint16_t cpu_Internal_Can_Save = 64;
 		const static uint16_t cpu_Internal_Halted = 66;
 		const static uint16_t cpu_Multiply_Cycles = 67;

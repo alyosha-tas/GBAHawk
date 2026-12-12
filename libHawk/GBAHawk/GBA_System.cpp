@@ -2376,14 +2376,16 @@ namespace GBAHawk
 				}
 				break;
 
-			case cpu_Internal_And_Prefetch_3_ARM:
+			case cpu_Internal_And_Prefetch_3:
 				// This code path comes from instructions that modify CPSR (only from ARM mode)
 				// if we end up in thumb state, invalidate instruction pipeline
 				// otherwise check interrupts
-				// NOTE: Here we must use the old value of the I flag (taken care of during decode)
+				// NOTE: Here we must use the old value of the I flag and thumb flags (taken care of during decode)
+				// NOTE: Data sheet says switching to/from thumb state using psr is unpredictable
 				if (cpu_Fetch_Cnt == 0)
 				{
-					cpu_Fetch_Wait = Wait_State_Access_32_Instr(cpu_Regs[15], cpu_Seq_Access);
+					if (cpu_Thumb_Mode_Old) { cpu_Fetch_Wait = Wait_State_Access_16_Instr(cpu_Regs[15], cpu_Seq_Access); }
+					else { cpu_Fetch_Wait = Wait_State_Access_32_Instr(cpu_Regs[15], cpu_Seq_Access); }
 
 					cpu_IRQ_Input_Use = cpu_IRQ_Input;
 				}
@@ -2392,14 +2394,21 @@ namespace GBAHawk
 
 				if (cpu_Fetch_Cnt == cpu_Fetch_Wait)
 				{
-					cpu_Instr_0 = Read_Memory_32(cpu_Regs[15]);
-					cpu_Regs[15] += 4;
+					if (cpu_Thumb_Mode_Old)
+					{
+						cpu_Instr_0 = Read_Memory_16(cpu_Regs[15]);
+						cpu_Regs[15] += 2;
+					}
+					else
+					{
+						cpu_Instr_0 = Read_Memory_32(cpu_Regs[15]);
+						cpu_Regs[15] += 4;
+					}
 
-					if (cpu_Thumb_Mode)
+					if (cpu_Thumb_Mode != cpu_Thumb_Mode)
 					{
 						// invalidate the instruction pipeline
 						cpu_Instr_Type = cpu_Prefetch_Only;
-
 						cpu_Seq_Access = false;
 					}
 					else
@@ -2408,7 +2417,11 @@ namespace GBAHawk
 						cpu_Instr_1 = cpu_Instr_0;
 
 						if (cpu_IRQ_Input_Use && !cpu_FlagI_Old) { cpu_Instr_Type = cpu_Prefetch_IRQ; }
-						else { cpu_Decode_ARM(); }
+						else
+						{
+							if (cpu_Thumb_Mode) { cpu_Decode_TMB(); }
+							else { cpu_Decode_ARM(); }
+						}
 
 						cpu_Seq_Access = true;
 					}
@@ -2459,7 +2472,6 @@ namespace GBAHawk
 				if (cpu_Fetch_Cnt == 0)
 				{
 					cpu_FlagI_Old = cpu_FlagIget();
-
 					cpu_Thumb_Mode_Old = cpu_Thumb_Mode;
 				
 					if (cpu_Thumb_Mode) { cpu_Fetch_Wait = Wait_State_Access_16_Instr(cpu_Regs[15], cpu_Seq_Access); }
@@ -2552,7 +2564,7 @@ namespace GBAHawk
 					if (cpu_Thumb_Mode) { cpu_Instr_0 = Read_Memory_16(cpu_Regs[15]); }
 					else { cpu_Instr_0 = Read_Memory_32(cpu_Regs[15]); }
 
-					cpu_Instr_Type = cpu_Internal_And_Branch_4_ARM;
+					cpu_Instr_Type = cpu_Internal_And_Branch_4;
 
 					cpu_Fetch_Cnt = 0;
 					cpu_Fetch_Wait = 0;
@@ -3351,15 +3363,11 @@ namespace GBAHawk
 							cpu_Instr_2 = cpu_Instr_1;
 							cpu_Instr_1 = cpu_Instr_0;
 
-							cpu_Instr_1 = (uint16_t)cpu_Instr_1;
-
 							// Can we IRQ in this case?
-							cpu_Thumb_Mode = false;
 							cpu_Decode_ARM();
-							cpu_Thumb_Mode = true;
 
 							// adjust to get sent to special case instructions
-							cpu_Instr_Type += 20;
+							//cpu_Instr_Type += 20;
 
 							cpu_Seq_Access = true;
 						}
@@ -3392,7 +3400,6 @@ namespace GBAHawk
 				break;
 
 			// All of the special Bx to thumb with no pipeline flush cases go here
-			case cpu_Internal_And_Prefetch_3_ARM_Spec_Bx:
 			case cpu_Prefetch_And_Load_Store_ARM_Spec_Bx:
 			case cpu_Load_Store_Word_ARM_Spec_Bx:
 			case cpu_Load_Store_Half_ARM_Spec_Bx:
@@ -3935,7 +3942,7 @@ namespace GBAHawk
 				cpu_Instr_Type = cpu_Prefetch_Only;
 				break;
 
-			case cpu_Internal_And_Branch_4_ARM:
+			case cpu_Internal_And_Branch_4:
 				// This code path comes from an ALU instruction in ARM mode using R15 as the destination register
 				// and is the second half of the (implied) branch. No memory access, and no possible cycle save due to branch
 				cpu_Regs[15] = cpu_Regs[18];
@@ -4085,7 +4092,7 @@ namespace GBAHawk
 				{
 					switch (dma_Held_CPU_Instr)
 					{
-						case cpu_Internal_And_Branch_4_ARM:
+						case cpu_Internal_And_Branch_4:
 							// This code path comes from an ALU instruction in ARM mode using R15 as the destination register
 							// and is the second half of the (implied) branch. No memory access, and no possible cycle save due to branch
 							cpu_Regs[15] = cpu_Regs[18];

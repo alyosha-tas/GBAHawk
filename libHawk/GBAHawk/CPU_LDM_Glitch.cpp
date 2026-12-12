@@ -14,7 +14,14 @@ namespace GBAHawk
 	// then the returned value will be the banked register and user mode register OR'd together
 	void GBA_System::cpu_LDM_Glitch_Decode_ARM()
 	{
-		if (TraceCallback) TraceCallback(0);
+		bool temp_thumb = cpu_Thumb_Mode;
+
+		if (TraceCallback)
+		{
+			cpu_Thumb_Mode = false;
+			TraceCallback(0);
+			cpu_Thumb_Mode = temp_thumb;
+		}
 
 		// local variables not stated (evaluated each time)
 		int ofst = 0;
@@ -331,7 +338,7 @@ namespace GBAHawk
 								}
 								else
 								{
-									cpu_Instr_Type = cpu_Internal_And_Prefetch_3_ARM;
+									cpu_Instr_Type = cpu_Internal_And_Prefetch_3;
 									cpu_Exec_ARM = cpu_ARM_MSR_LDM;
 								}
 							}
@@ -410,7 +417,7 @@ namespace GBAHawk
 								cpu_Exec_ARM = cpu_ARM_MSR_LDM_Glitchy;
 								break;
 							case 0x9:
-								cpu_Instr_Type = cpu_Internal_And_Prefetch_3_ARM;
+								cpu_Instr_Type = cpu_Internal_And_Prefetch_3;
 								cpu_Exec_ARM = cpu_ARM_MSR_LDM;
 								break;
 							case 0xA:
@@ -419,7 +426,7 @@ namespace GBAHawk
 								cpu_Exec_ARM = cpu_ARM_MSR_LDM_Glitchy;
 								break;
 							case 0xB:
-								cpu_Instr_Type = cpu_Internal_And_Prefetch_3_ARM;
+								cpu_Instr_Type = cpu_Internal_And_Prefetch_3;
 								cpu_Exec_ARM = cpu_ARM_MSR_LDM;
 								break;
 						}
@@ -1187,6 +1194,7 @@ namespace GBAHawk
 				break;
 
 			case cpu_ARM_MSR_LDM:
+				cpu_Thumb_Mode_Old = cpu_Thumb_Mode;
 				cpu_FlagI_Old = cpu_FlagIget();
 				
 				if ((cpu_Instr_2 & 0x10000) == 0x10000) { byte_mask |= 0x000000FF; }
