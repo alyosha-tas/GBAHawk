@@ -47,25 +47,25 @@ namespace GBAHawk
 						else
 						{
 							// halfword or byte transfers
-							cpu_Instr_Type = cpu_Prefetch_And_Load_Store_ARM;
+							cpu_Instr_Type = cpu_Prefetch_And_Load_Store;
 
 							switch ((cpu_Instr_2 >> 5) & 0x3)
 							{
 								// 0 case is not a load store instruction
 								case 0x1:
 									// Unsigned halfword
-									cpu_Next_Load_Store_Type = cpu_Load_Store_Half_ARM;
+									cpu_Next_Load_Store_Type = cpu_Load_Store_Half;
 									cpu_Sign_Extend_Load = false;
 									break;
 
 								case 0x2:
 									// Signed Byte
-									cpu_Next_Load_Store_Type = cpu_Load_Store_Byte_ARM;
+									cpu_Next_Load_Store_Type = cpu_Load_Store_Byte;
 									cpu_Sign_Extend_Load = true;
 									break;
 								case 0x3:
 									// Signed halfword
-									cpu_Next_Load_Store_Type = cpu_Load_Store_Half_ARM;
+									cpu_Next_Load_Store_Type = cpu_Load_Store_Half;
 									cpu_Sign_Extend_Load = true;
 									break;
 							}
@@ -437,16 +437,16 @@ namespace GBAHawk
 
 				case 2:
 					// load / store immediate offset
-					cpu_Instr_Type = cpu_Prefetch_And_Load_Store_ARM;
+					cpu_Instr_Type = cpu_Prefetch_And_Load_Store;
 
 					if ((cpu_Instr_2 & 0x400000) == 0x400000)
 					{
-						cpu_Next_Load_Store_Type = cpu_Load_Store_Byte_ARM;
+						cpu_Next_Load_Store_Type = cpu_Load_Store_Byte;
 						cpu_Sign_Extend_Load = false;
 					}
 					else
 					{
-						cpu_Next_Load_Store_Type = cpu_Load_Store_Word_ARM;
+						cpu_Next_Load_Store_Type = cpu_Load_Store_Word;
 					}
 
 					cpu_Addr_Offset = cpu_Instr_2 & 0xFFF;
@@ -505,16 +505,16 @@ namespace GBAHawk
 					if ((cpu_Instr_2 & 0x10) == 0)
 					{
 						// load / store register offset
-						cpu_Instr_Type = cpu_Prefetch_And_Load_Store_ARM;
+						cpu_Instr_Type = cpu_Prefetch_And_Load_Store;
 
 						if ((cpu_Instr_2 & 0x00400000) == 0x00400000)
 						{
-							cpu_Next_Load_Store_Type = cpu_Load_Store_Byte_ARM;
+							cpu_Next_Load_Store_Type = cpu_Load_Store_Byte;
 							cpu_Sign_Extend_Load = false;
 						}
 						else
 						{
-							cpu_Next_Load_Store_Type = cpu_Load_Store_Word_ARM;
+							cpu_Next_Load_Store_Type = cpu_Load_Store_Word;
 						}
 
 						cpu_LS_Is_Load = (cpu_Instr_2 & 0x100000) == 0x100000;
@@ -621,8 +621,8 @@ namespace GBAHawk
 
 				case 4:
 					// block transfer
-					cpu_Instr_Type = cpu_Prefetch_And_Load_Store_ARM;
-					cpu_Next_Load_Store_Type = cpu_Multi_Load_Store_ARM;
+					cpu_Instr_Type = cpu_Prefetch_And_Load_Store;
+					cpu_Next_Load_Store_Type = cpu_Multi_Load_Store;
 
 					cpu_LS_Is_Load = (cpu_Instr_2 & 0x100000) == 0x100000;
 
@@ -742,7 +742,7 @@ namespace GBAHawk
 							// only cp14 responds
 							if ((cpu_Instr_2 & 0xF00) == 0xE00)
 							{
-								cpu_Instr_Type = cpu_Prefetch_And_Load_Store_ARM;
+								cpu_Instr_Type = cpu_Prefetch_And_Load_Store;
 
 								// MRC load, MCR store
 								cpu_LS_Is_Load = ((cpu_Instr_2 & 0x100000) == 0x100000);

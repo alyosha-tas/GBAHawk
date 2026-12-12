@@ -2282,7 +2282,7 @@ namespace GBAHawk
 			cpu_Restore_IRQ_Clock = false;
 		}
 
-		if (!cpu_No_IRQ_Clock || ((cpu_Instr_Type == cpu_Pause_For_DMA) && (dma_Held_CPU_Instr >= 62)))
+		if (!cpu_No_IRQ_Clock || ((cpu_Instr_Type == cpu_Pause_For_DMA) && (dma_Held_CPU_Instr >= 22)))
 		{
 			cpu_IRQ_Input = cpu_Next_IRQ_Input;
 			cpu_Next_IRQ_Input = cpu_Next_IRQ_Input_2;
@@ -2606,11 +2606,12 @@ namespace GBAHawk
 				}
 				break;
 
-			case cpu_Prefetch_And_Load_Store_ARM:
+			case cpu_Prefetch_And_Load_Store:
 				// First cycle of load / store, cannot be interrupted (if executed), prefetch occurs
 				if (cpu_Fetch_Cnt == 0)
 				{
-					cpu_Fetch_Wait = Wait_State_Access_32_Instr(cpu_Regs[15], cpu_Seq_Access);
+					if (cpu_Thumb_Mode) { cpu_Fetch_Wait = Wait_State_Access_16_Instr(cpu_Regs[15], cpu_Seq_Access); }
+					else { cpu_Fetch_Wait = Wait_State_Access_32_Instr(cpu_Regs[15], cpu_Seq_Access); }
 
 					cpu_IRQ_Input_Use = cpu_IRQ_Input;
 				}
@@ -2619,8 +2620,16 @@ namespace GBAHawk
 
 				if (cpu_Fetch_Cnt == cpu_Fetch_Wait)
 				{
-					cpu_Instr_0 = Read_Memory_32(cpu_Regs[15]);
-					cpu_Regs[15] += 4;
+					if (cpu_Thumb_Mode)
+					{
+						cpu_Instr_0 = Read_Memory_16(cpu_Regs[15]);
+						cpu_Regs[15] += 2;
+					}
+					else
+					{
+						cpu_Instr_0 = Read_Memory_32(cpu_Regs[15]);
+						cpu_Regs[15] += 4;
+					}
 
 					cpu_Instr_Type = cpu_Next_Load_Store_Type;
 					cpu_Seq_Access = false;
@@ -2630,7 +2639,7 @@ namespace GBAHawk
 				}
 				break;
 
-			case cpu_Load_Store_Word_ARM:
+			case cpu_Load_Store_Word:
 				// Single load / store word, last cycle of a write can be interrupted
 				// Can be interrupted by an abort, but those don't occur in GBA
 				if (cpu_Fetch_Cnt == 0)
@@ -2700,7 +2709,11 @@ namespace GBAHawk
 							cpu_Instr_1 = cpu_Instr_0;
 
 							if (cpu_IRQ_Input_Use && !cpu_FlagIget()) { cpu_Instr_Type = cpu_Prefetch_IRQ; }
-							else { cpu_Decode_ARM(); }
+							else
+							{
+								if (cpu_Thumb_Mode) { cpu_Decode_TMB(); }
+								else { cpu_Decode_ARM(); }
+							}
 						}
 					}
 
@@ -2710,7 +2723,7 @@ namespace GBAHawk
 				}
 				break;
 
-			case cpu_Load_Store_Half_ARM:
+			case cpu_Load_Store_Half:
 				// Single load / store half word, last cycle of a write can be interrupted
 				// Can be interrupted by an abort, but those don't occur in GBA
 				if (cpu_Fetch_Cnt == 0)
@@ -2804,7 +2817,11 @@ namespace GBAHawk
 							cpu_Instr_1 = cpu_Instr_0;
 
 							if (cpu_IRQ_Input_Use && !cpu_FlagIget()) { cpu_Instr_Type = cpu_Prefetch_IRQ; }
-							else { cpu_Decode_ARM(); }
+							else
+							{
+								if (cpu_Thumb_Mode) { cpu_Decode_TMB(); }
+								else { cpu_Decode_ARM(); }
+							}
 						}
 					}
 
@@ -2814,7 +2831,7 @@ namespace GBAHawk
 				}
 				break;
 
-			case cpu_Load_Store_Byte_ARM:
+			case cpu_Load_Store_Byte:
 				// Single load / store byte, last cycle of a write can be interrupted
 				// Can be interrupted by an abort, but those don't occur in GBA
 				if (cpu_Fetch_Cnt == 0)
@@ -2880,7 +2897,11 @@ namespace GBAHawk
 							cpu_Instr_1 = cpu_Instr_0;
 
 							if (cpu_IRQ_Input_Use && !cpu_FlagIget()) { cpu_Instr_Type = cpu_Prefetch_IRQ; }
-							else { cpu_Decode_ARM(); }
+							else
+							{
+								if (cpu_Thumb_Mode) { cpu_Decode_TMB(); }
+								else { cpu_Decode_ARM(); }
+							}
 						}
 					}
 
@@ -2890,7 +2911,7 @@ namespace GBAHawk
 				}
 				break;
 
-			case cpu_Multi_Load_Store_ARM:
+			case cpu_Multi_Load_Store:
 				// Repeated load / store operations, last cycle of a write can be interrupted
 				// Can be interrupted by an abort, but those don't occur in GBA
 				if (cpu_Fetch_Cnt == 0)
@@ -3015,7 +3036,11 @@ namespace GBAHawk
 								cpu_Instr_1 = cpu_Instr_0;
 
 								if (cpu_IRQ_Input_Use && !cpu_FlagIget()) { cpu_Instr_Type = cpu_Prefetch_IRQ; }
-								else { cpu_Decode_ARM(); }
+								else
+								{
+									if (cpu_Thumb_Mode) { cpu_Decode_TMB(); }
+									else { cpu_Decode_ARM(); }
+								}
 
 								cpu_Seq_Access = false;
 							}
@@ -3247,7 +3272,10 @@ namespace GBAHawk
 				// interrupt only if condition failed
 				if (cpu_Fetch_Cnt == 0)
 				{
-					cpu_Fetch_Wait = Wait_State_Access_32_Instr(cpu_Regs[15], cpu_Seq_Access);
+					cpu_Thumb_Mode_Old = cpu_Thumb_Mode;
+					
+					if (cpu_Thumb_Mode) { cpu_Fetch_Wait = Wait_State_Access_16_Instr(cpu_Regs[15], cpu_Seq_Access); }
+					else { cpu_Fetch_Wait = Wait_State_Access_32_Instr(cpu_Regs[15], cpu_Seq_Access); }
 
 					cpu_IRQ_Input_Use = cpu_IRQ_Input;
 				}
@@ -3256,16 +3284,12 @@ namespace GBAHawk
 
 				if (cpu_Fetch_Cnt == cpu_Fetch_Wait)
 				{
-					cpu_Instr_0 = Read_Memory_32(cpu_Regs[15]);
+					if (cpu_Thumb_Mode) { cpu_Instr_0 = Read_Memory_16(cpu_Regs[15]); }
+					else { cpu_Instr_0 = Read_Memory_32(cpu_Regs[15]); }
 
-					if (cpu_Base_Reg_2 == 0xF)
-					{
-						cpu_Regs[cpu_Base_Reg_2] = cpu_Temp_Reg & 0xFFFFFFFE;
-					}
-					else
-					{
-						cpu_Regs[cpu_Base_Reg_2] = cpu_Temp_Reg;
-					}
+					// last bit always cleared for destination R15
+					if (cpu_Base_Reg_2 == 0xF) { cpu_Regs[cpu_Base_Reg_2] = cpu_Temp_Reg & 0xFFFFFFFE; }
+					else { cpu_Regs[cpu_Base_Reg_2] = cpu_Temp_Reg; }
 
 					// MSR and Bx are mixed together and have glitchy behavior when their decodings don't match the data sheet
 					// Basically (Mask & 9) = 9 behaves normally for Bx
@@ -3346,417 +3370,49 @@ namespace GBAHawk
 						}
 					}
 
-					// Invalidate instruction pipeline
-					if (cpu_Thumb_Mode)
+					// if the destination is R15, pipeline is always invalidated regardless of mdoe
+					if (cpu_Base_Reg_2 == 0xF)
 					{
-						if (cpu_Base_Reg_2 == 0xF)
+						cpu_Instr_Type = cpu_Prefetch_Only;
+						cpu_Seq_Access = false;
+					}
+					else
+					{
+						// if we changed modes, glitchy things happen
+						if (cpu_Thumb_Mode_Old != cpu_Thumb_Mode)
 						{
-							cpu_Instr_Type = cpu_Prefetch_Only;
-							cpu_Seq_Access = false;
-						}
-						else
-						{
-							// special case, don't invalidate instruction pipeline, run next instruction in ARM mode
-							// then switch to thumb mode, (if this is our first round through)
-							cpu_Regs[15] += 4;
+							// special case, don't invalidate instruction pipeline, run next instruction in old mode
+							// then switch to new mode
+							if (cpu_Thumb_Mode_Old) { cpu_Regs[15] += 2; }
+							else { cpu_Regs[15] += 4; }
 
 							cpu_Instr_2 = cpu_Instr_1;
 							cpu_Instr_1 = cpu_Instr_0;
 
 							// Can we IRQ in this case?
-							cpu_Decode_ARM();
-
-							// adjust to get sent to special case instructions
-							//cpu_Instr_Type += 20;
-
+							if (cpu_Thumb_Mode_Old) { cpu_Decode_TMB(); }
+							else { cpu_Decode_ARM(); }
+							
 							cpu_Seq_Access = true;
-						}
-					}
-					else
-					{
-						if (cpu_Base_Reg_2 == 0xF)
-						{
-							cpu_Instr_Type = cpu_Prefetch_Only;
-							cpu_Seq_Access = false;
 						}
 						else
 						{
-							cpu_Regs[15] += 4;
+							if (cpu_Thumb_Mode) { cpu_Regs[15] += 2; }
+							else { cpu_Regs[15] += 4; }
 
 							cpu_Instr_2 = cpu_Instr_1;
 							cpu_Instr_1 = cpu_Instr_0;
 
 							// Can we IRQ in this case?
 							if (cpu_IRQ_Input_Use && !cpu_FlagI_Old) { cpu_Instr_Type = cpu_Prefetch_IRQ; }
-							else { cpu_Decode_ARM(); }
+							else
+							{
+								if (cpu_Thumb_Mode) { cpu_Decode_TMB(); }
+								else { cpu_Decode_ARM(); }
+							}
 
 							cpu_Seq_Access = true;
 						}
-					}
-
-					cpu_Fetch_Cnt = 0;
-					cpu_Fetch_Wait = 0;
-				}
-				break;
-
-			// All of the special Bx to thumb with no pipeline flush cases go here
-			case cpu_Prefetch_And_Load_Store_ARM_Spec_Bx:
-			case cpu_Load_Store_Word_ARM_Spec_Bx:
-			case cpu_Load_Store_Half_ARM_Spec_Bx:
-			case cpu_Load_Store_Byte_ARM_Spec_Bx:
-			case cpu_Multi_Load_Store_ARM_Spec_Bx:
-			case cpu_Prefetch_And_Branch_Ex_ARM_Spec_Bx:
-				cpu_ARM_Spec_Bx();
-				break;
-
-
-			case cpu_Prefetch_And_Load_Store_TMB:
-				// First cycle of load / store, cannot be interrupted (if executed), prefetch occurs
-				if (cpu_Fetch_Cnt == 0)
-				{
-					cpu_Fetch_Wait = Wait_State_Access_16_Instr(cpu_Regs[15], cpu_Seq_Access);
-				}
-
-				cpu_Fetch_Cnt += 1;
-
-				if (cpu_Fetch_Cnt == cpu_Fetch_Wait)
-				{
-					cpu_Instr_0 = Read_Memory_16(cpu_Regs[15]);
-					cpu_Regs[15] += 2;
-
-					cpu_Instr_Type = cpu_Next_Load_Store_Type;
-					cpu_Seq_Access = false;
-
-					cpu_Fetch_Cnt = 0;
-					cpu_Fetch_Wait = 0;
-				}
-				break;
-
-			case cpu_Load_Store_Word_TMB:
-				// Single load / store word, last cycle of a write can be interrupted
-				// Can be interrupted by an abort, but those don't occur in GBA
-				if (cpu_Fetch_Cnt == 0)
-				{
-					// 32 bit fetch regardless of mode
-					cpu_Fetch_Wait = Wait_State_Access_32(cpu_Temp_Addr, cpu_Seq_Access);
-
-					cpu_IRQ_Input_Use = cpu_IRQ_Input;
-				}
-
-				cpu_Fetch_Cnt += 1;
-
-				if (cpu_Fetch_Cnt == cpu_Fetch_Wait)
-				{
-					if (cpu_LS_Is_Load)
-					{
-						// deal with misaligned accesses
-						if ((cpu_Temp_Addr & 3) == 0)
-						{
-							cpu_Regs[cpu_Temp_Reg_Ptr] = Read_Memory_32(cpu_Temp_Addr);
-						}
-						else
-						{
-							cpu_ALU_Temp_Val = Read_Memory_32(cpu_Temp_Addr);
-
-							for (int i = 0; i < (cpu_Temp_Addr & 3); i++)
-							{
-								cpu_ALU_Temp_Val = (uint32_t)((cpu_ALU_Temp_Val >> 8) | ((cpu_ALU_Temp_Val & 0xFF) << 24));
-							}
-
-							cpu_Regs[cpu_Temp_Reg_Ptr] = cpu_ALU_Temp_Val;
-						}
-
-						if (cpu_Overwrite_Base_Reg) { cpu_Regs[cpu_Base_Reg] = cpu_Write_Back_Addr; }
-
-						if (cpu_Temp_Reg_Ptr == 15)
-						{
-							// Invalidate instruction pipeline
-							cpu_Invalidate_Pipeline = true;
-							cpu_Instr_Type = cpu_Internal_Can_Save;
-						}
-						else
-						{
-							// if the next cycle is a memory access, one cycle can be saved
-							cpu_Instr_Type = cpu_Internal_Can_Save;
-						}
-					}
-					else
-					{
-						Write_Memory_32(cpu_Temp_Addr, cpu_Regs[cpu_Temp_Reg_Ptr]);
-
-						if (cpu_Overwrite_Base_Reg) { cpu_Regs[cpu_Base_Reg] = cpu_Write_Back_Addr; }
-
-						// when writing, there is no last internal cycle, proceed to the next instruction
-						// also check for interrupts
-						cpu_Instr_2 = cpu_Instr_1;
-						cpu_Instr_1 = cpu_Instr_0;
-
-						if (cpu_IRQ_Input_Use && !cpu_FlagIget()) { cpu_Instr_Type = cpu_Prefetch_IRQ; }
-						else { cpu_Decode_TMB(); }
-					}
-
-					cpu_Seq_Access = false; // sequential access always false after memory access
-					cpu_Fetch_Cnt = 0;
-					cpu_Fetch_Wait = 0;
-				}
-				break;
-
-			case cpu_Load_Store_Half_TMB:
-				// Single load / store half word, last cycle of a write can be interrupted
-				// Can be interrupted by an abort, but those don't occur in GBA
-				if (cpu_Fetch_Cnt == 0)
-				{
-					// 16 bit fetch regardless of mode
-					cpu_Fetch_Wait = Wait_State_Access_16(cpu_Temp_Addr, cpu_Seq_Access);
-
-					cpu_IRQ_Input_Use = cpu_IRQ_Input;
-				}
-
-				cpu_Fetch_Cnt += 1;
-
-				if (cpu_Fetch_Cnt == cpu_Fetch_Wait)
-				{
-					if (cpu_LS_Is_Load)
-					{
-						// deal with misaligned accesses
-						if ((cpu_Temp_Addr & 1) == 0)
-						{
-							cpu_ALU_Temp_Val = Read_Memory_16(cpu_Temp_Addr);
-
-							if (cpu_Sign_Extend_Load)
-							{
-								if ((cpu_ALU_Temp_Val & 0x8000) == 0x8000)
-								{
-									cpu_ALU_Temp_Val = (uint32_t)(cpu_ALU_Temp_Val | 0xFFFF0000);
-								}
-							}
-
-							cpu_Regs[cpu_Temp_Reg_Ptr] = cpu_ALU_Temp_Val;
-						}
-						else
-						{
-							if (cpu_Sign_Extend_Load)
-							{
-								cpu_ALU_Temp_Val = Read_Memory_16(cpu_Temp_Addr);
-
-								cpu_ALU_Temp_Val >>= 8;
-
-								if ((cpu_ALU_Temp_Val & 0x80) == 0x80)
-								{
-									cpu_ALU_Temp_Val = (uint32_t)(cpu_ALU_Temp_Val | 0xFFFFFF00);
-								}
-
-								cpu_Regs[cpu_Temp_Reg_Ptr] = cpu_ALU_Temp_Val;
-							}
-							else
-							{
-								cpu_ALU_Temp_Val = Read_Memory_16(cpu_Temp_Addr);
-
-								cpu_ALU_Temp_Val = (uint32_t)((cpu_ALU_Temp_Val >> 8) | ((cpu_ALU_Temp_Val & 0xFF) << 24));
-
-								cpu_Regs[cpu_Temp_Reg_Ptr] = cpu_ALU_Temp_Val;
-							}
-						}
-
-						if (cpu_Overwrite_Base_Reg) { cpu_Regs[cpu_Base_Reg] = cpu_Write_Back_Addr; }
-
-						if (cpu_Temp_Reg_Ptr == 15)
-						{
-							// Invalidate instruction pipeline
-							cpu_Invalidate_Pipeline = true;
-							cpu_Instr_Type = cpu_Internal_Can_Save;
-						}
-						else
-						{
-							// if the next cycle is a memory access, one cycle can be saved
-							cpu_Instr_Type = cpu_Internal_Can_Save;
-						}
-					}
-					else
-					{
-						Write_Memory_16(cpu_Temp_Addr, (uint16_t)(cpu_Regs[cpu_Temp_Reg_Ptr] & 0xFFFF));
-
-						if (cpu_Overwrite_Base_Reg) { cpu_Regs[cpu_Base_Reg] = cpu_Write_Back_Addr; }
-
-						// when writing, there is no last internal cycle, proceed to the next instruction
-						// also check for interrupts
-						cpu_Instr_2 = cpu_Instr_1;
-						cpu_Instr_1 = cpu_Instr_0;
-
-						if (cpu_IRQ_Input_Use && !cpu_FlagIget()) { cpu_Instr_Type = cpu_Prefetch_IRQ; }
-						else { cpu_Decode_TMB(); }
-					}
-
-					cpu_Seq_Access = false; // sequential access always false after memory access
-					cpu_Fetch_Cnt = 0;
-					cpu_Fetch_Wait = 0;
-				}
-				break;
-
-			case cpu_Load_Store_Byte_TMB:
-				// Single load / store byte, last cycle of a write can be interrupted
-				// Can be interrupted by an abort, but those don't occur in GBA
-				if (cpu_Fetch_Cnt == 0)
-				{
-					// 8 bit fetch regardless of mode
-					cpu_Fetch_Wait = Wait_State_Access_8(cpu_Temp_Addr, cpu_Seq_Access);
-
-					cpu_IRQ_Input_Use = cpu_IRQ_Input;
-				}
-
-				cpu_Fetch_Cnt += 1;
-
-				if (cpu_Fetch_Cnt == cpu_Fetch_Wait)
-				{
-					if (cpu_LS_Is_Load)
-					{
-						cpu_ALU_Temp_Val = Read_Memory_8(cpu_Temp_Addr);
-
-						if (cpu_Sign_Extend_Load)
-						{
-							if ((cpu_ALU_Temp_Val & 0x80) == 0x80)
-							{
-								cpu_ALU_Temp_Val = (uint32_t)(cpu_ALU_Temp_Val | 0xFFFFFF00);
-							}
-						}
-
-						cpu_Regs[cpu_Temp_Reg_Ptr] = cpu_ALU_Temp_Val;
-
-						if (cpu_Overwrite_Base_Reg) { cpu_Regs[cpu_Base_Reg] = cpu_Write_Back_Addr; }
-
-						if (cpu_Temp_Reg_Ptr == 15)
-						{
-							// Invalidate instruction pipeline
-							cpu_Invalidate_Pipeline = true;
-							cpu_Instr_Type = cpu_Internal_Can_Save;
-						}
-						else
-						{
-							// if the next cycle is a memory access, one cycle can be saved
-							cpu_Instr_Type = cpu_Internal_Can_Save;
-						}
-					}
-					else
-					{
-						Write_Memory_8(cpu_Temp_Addr, (uint8_t)(cpu_Regs[cpu_Temp_Reg_Ptr] & 0xFF));
-
-						if (cpu_Overwrite_Base_Reg) { cpu_Regs[cpu_Base_Reg] = cpu_Write_Back_Addr; }
-
-						// when writing, there is no last internal cycle, proceed to the next instruction
-						// also check for interrupts
-						cpu_Instr_2 = cpu_Instr_1;
-						cpu_Instr_1 = cpu_Instr_0;
-
-						if (cpu_IRQ_Input_Use && !cpu_FlagIget()) { cpu_Instr_Type = cpu_Prefetch_IRQ; }
-						else { cpu_Decode_TMB(); }
-					}
-
-					cpu_Seq_Access = false; // sequential access always false after memory access
-					cpu_Fetch_Cnt = 0;
-					cpu_Fetch_Wait = 0;
-				}
-				break;
-
-			case cpu_Multi_Load_Store_TMB:
-				// Repeated load / store operations, last cycle of a write can be interrupted
-				// Can be interrupted by an abort, but those don't occur in GBA
-				if (cpu_Fetch_Cnt == 0)
-				{
-					// update this here so the wait state processor knows about it for 32 bit accesses to VRAM and PALRAM
-					cpu_Temp_Reg_Ptr = cpu_Regs_To_Access[cpu_Multi_List_Ptr];
-					
-					// 32 bit fetch regardless of mode
-					cpu_Fetch_Wait = Wait_State_Access_32(cpu_Temp_Addr, cpu_Seq_Access);
-
-					cpu_IRQ_Input_Use = cpu_IRQ_Input;
-				}
-
-				cpu_Fetch_Cnt += 1;
-
-				if (cpu_Fetch_Cnt == cpu_Fetch_Wait)
-				{
-					if (cpu_LS_Is_Load)
-					{
-						cpu_Regs[cpu_Temp_Reg_Ptr] = Read_Memory_32(cpu_Temp_Addr);
-					}
-					else
-					{
-						Write_Memory_32(cpu_Temp_Addr, cpu_Regs[cpu_Temp_Reg_Ptr]);
-					}
-
-					// base register is updated after the first memory access
-					if (cpu_LS_First_Access && cpu_Overwrite_Base_Reg)
-					{
-						if (cpu_Multi_Inc)
-						{
-							if (cpu_Multi_Before)
-							{
-								cpu_Regs[cpu_Base_Reg] = (uint32_t)(cpu_Temp_Addr + (4 * cpu_Multi_List_Size) - 4);
-							}
-							else
-							{
-								cpu_Regs[cpu_Base_Reg] = (uint32_t)(cpu_Temp_Addr + (4 * cpu_Multi_List_Size));
-							}
-
-							if (cpu_Special_Inc)
-							{
-								cpu_Regs[cpu_Base_Reg] += 0x3C;
-							}
-						}
-						else
-						{
-							cpu_Regs[cpu_Base_Reg] = cpu_Write_Back_Addr;
-						}
-
-						cpu_LS_First_Access = false;
-					}
-
-					// always incrementing since addresses always start at the lowest one
-					// always after because 'before' cases built into address at initialization
-					cpu_Temp_Addr += 4;
-
-					cpu_Multi_List_Ptr++;
-
-					// if done, the next cycle depends on whether or not Reg 15 was written to
-					if (cpu_Multi_List_Ptr == cpu_Multi_List_Size)
-					{
-						// NOTE: Reg swapping not possible as in ARM mode, so nothing here
-
-						if (cpu_LS_Is_Load)
-						{
-							if (cpu_Regs_To_Access[cpu_Multi_List_Ptr - 1] == 15)
-							{
-								// Thumb mode has a special case of adding 0x40 to the base reg
-								cpu_Regs[15] &= 0xFFFFFFFE;
-
-								// Invalidate instruction pipeline
-								cpu_Invalidate_Pipeline = true;
-								cpu_Seq_Access = false;
-								cpu_Instr_Type = cpu_Internal_Can_Save;
-							}
-							else
-							{
-								// if the next cycle is a memory access, one cycle can be saved
-								cpu_Instr_Type = cpu_Internal_Can_Save;
-								cpu_Seq_Access = false;
-							}
-						}
-						else
-						{
-							// when writing, there is no last internal cycle, proceed to the next instruction
-							// also check for interrupts
-							cpu_Instr_2 = cpu_Instr_1;
-							cpu_Instr_1 = cpu_Instr_0;
-
-							if (cpu_IRQ_Input_Use && !cpu_FlagIget()) { cpu_Instr_Type = cpu_Prefetch_IRQ; }
-							else { cpu_Decode_TMB(); }
-
-							cpu_Seq_Access = false;
-						}
-					}
-					else
-					{
-						cpu_Seq_Access = true;
 					}
 
 					cpu_Fetch_Cnt = 0;
@@ -3768,23 +3424,24 @@ namespace GBAHawk
 				// Branch from Thumb mode to ARM mode, no interrupt check due to pipeline invalidation
 				if (cpu_Fetch_Cnt == 0)
 				{
-					cpu_Fetch_Wait = Wait_State_Access_16_Instr(cpu_Regs[15], cpu_Seq_Access);
+					if (cpu_Thumb_Mode) { cpu_Fetch_Wait = Wait_State_Access_16_Instr(cpu_Regs[15], cpu_Seq_Access); }
+					else { cpu_Fetch_Wait = Wait_State_Access_32_Instr(cpu_Regs[15], cpu_Seq_Access); }
 				}
 
 				cpu_Fetch_Cnt += 1;
 
 				if (cpu_Fetch_Cnt == cpu_Fetch_Wait)
 				{
-					cpu_Instr_0 = Read_Memory_16(cpu_Regs[15]);
+					if (cpu_Thumb_Mode) { cpu_Instr_0 = Read_Memory_16(cpu_Regs[15]); }
+					else { cpu_Instr_0 = Read_Memory_32(cpu_Regs[15]); }
 
 					cpu_Regs[15] = cpu_Temp_Reg;
 
 					cpu_FlagTset((cpu_Temp_Data & 1) == 1);
 					cpu_Thumb_Mode = cpu_FlagTget();
 
-					// Invalidate instruction pipeline
-					if (cpu_Thumb_Mode) { cpu_Instr_Type = cpu_Prefetch_Only; }
-					else { cpu_Instr_Type = cpu_Prefetch_Only; }
+					// Invalidate instruction pipeline, even if no mode change
+					cpu_Instr_Type = cpu_Prefetch_Only;
 
 					cpu_Fetch_Cnt = 0;
 					cpu_Fetch_Wait = 0;
@@ -4088,7 +3745,7 @@ namespace GBAHawk
 
 				// Check timing?
 			case cpu_Pause_For_DMA:
-				if (dma_Held_CPU_Instr >= 62)
+				if (dma_Held_CPU_Instr >= 22)
 				{
 					switch (dma_Held_CPU_Instr)
 					{

@@ -11,7 +11,14 @@ namespace GBAHawk
 
 	void GBA_System::cpu_Decode_TMB()
 	{
-		if (TraceCallback) TraceCallback(0);
+		bool temp_thumb = cpu_Thumb_Mode;
+
+		if (TraceCallback)
+		{
+			cpu_Thumb_Mode = true;
+			TraceCallback(0);
+			cpu_Thumb_Mode = temp_thumb;
+		}
 
 		int ofst = 0;
 
@@ -541,8 +548,8 @@ namespace GBAHawk
 					else
 					{
 						// PC relative load
-						cpu_Instr_Type = cpu_Prefetch_And_Load_Store_TMB;
-						cpu_Next_Load_Store_Type = cpu_Load_Store_Word_TMB;
+						cpu_Instr_Type = cpu_Prefetch_And_Load_Store;
+						cpu_Next_Load_Store_Type = cpu_Load_Store_Word;
 
 						cpu_LS_Is_Load = true;
 
@@ -558,18 +565,18 @@ namespace GBAHawk
 				else
 				{
 					// Load / store Relative offset
-					cpu_Instr_Type = cpu_Prefetch_And_Load_Store_TMB;
+					cpu_Instr_Type = cpu_Prefetch_And_Load_Store;
 
 					switch ((cpu_Instr_2 & 0xE00) >> 9)
 					{
-						case 0: cpu_Next_Load_Store_Type = cpu_Load_Store_Word_TMB; cpu_LS_Is_Load = false; cpu_Sign_Extend_Load = false; break;
-						case 1: cpu_Next_Load_Store_Type = cpu_Load_Store_Half_TMB; cpu_LS_Is_Load = false; cpu_Sign_Extend_Load = false; break;
-						case 2: cpu_Next_Load_Store_Type = cpu_Load_Store_Byte_TMB; cpu_LS_Is_Load = false; cpu_Sign_Extend_Load = false; break;
-						case 3: cpu_Next_Load_Store_Type = cpu_Load_Store_Byte_TMB; cpu_LS_Is_Load = true; cpu_Sign_Extend_Load = true; break;
-						case 4: cpu_Next_Load_Store_Type = cpu_Load_Store_Word_TMB; cpu_LS_Is_Load = true; cpu_Sign_Extend_Load = false; break;
-						case 5: cpu_Next_Load_Store_Type = cpu_Load_Store_Half_TMB; cpu_LS_Is_Load = true; cpu_Sign_Extend_Load = false; break;
-						case 6: cpu_Next_Load_Store_Type = cpu_Load_Store_Byte_TMB; cpu_LS_Is_Load = true; cpu_Sign_Extend_Load = false; break;
-						case 7: cpu_Next_Load_Store_Type = cpu_Load_Store_Half_TMB; cpu_LS_Is_Load = true; cpu_Sign_Extend_Load = true; break;
+						case 0: cpu_Next_Load_Store_Type = cpu_Load_Store_Word; cpu_LS_Is_Load = false; cpu_Sign_Extend_Load = false; break;
+						case 1: cpu_Next_Load_Store_Type = cpu_Load_Store_Half; cpu_LS_Is_Load = false; cpu_Sign_Extend_Load = false; break;
+						case 2: cpu_Next_Load_Store_Type = cpu_Load_Store_Byte; cpu_LS_Is_Load = false; cpu_Sign_Extend_Load = false; break;
+						case 3: cpu_Next_Load_Store_Type = cpu_Load_Store_Byte; cpu_LS_Is_Load = true; cpu_Sign_Extend_Load = true; break;
+						case 4: cpu_Next_Load_Store_Type = cpu_Load_Store_Word; cpu_LS_Is_Load = true; cpu_Sign_Extend_Load = false; break;
+						case 5: cpu_Next_Load_Store_Type = cpu_Load_Store_Half; cpu_LS_Is_Load = true; cpu_Sign_Extend_Load = false; break;
+						case 6: cpu_Next_Load_Store_Type = cpu_Load_Store_Byte; cpu_LS_Is_Load = true; cpu_Sign_Extend_Load = false; break;
+						case 7: cpu_Next_Load_Store_Type = cpu_Load_Store_Half; cpu_LS_Is_Load = true; cpu_Sign_Extend_Load = true; break;
 					}
 
 					cpu_Overwrite_Base_Reg = false;
@@ -585,16 +592,16 @@ namespace GBAHawk
 
 			case 3:
 				// Load / store Immediate offset
-				cpu_Instr_Type = cpu_Prefetch_And_Load_Store_TMB;
+				cpu_Instr_Type = cpu_Prefetch_And_Load_Store;
 
 				if ((cpu_Instr_2 & 0x1000) == 0x1000)
 				{
-					cpu_Next_Load_Store_Type = cpu_Load_Store_Byte_TMB;
+					cpu_Next_Load_Store_Type = cpu_Load_Store_Byte;
 					cpu_Sign_Extend_Load = false;
 				}
 				else
 				{
-					cpu_Next_Load_Store_Type = cpu_Load_Store_Word_TMB;
+					cpu_Next_Load_Store_Type = cpu_Load_Store_Word;
 				}
 
 				cpu_LS_Is_Load = (cpu_Instr_2 & 0x800) == 0x800;
@@ -619,8 +626,8 @@ namespace GBAHawk
 				if ((cpu_Instr_2 & 0x1000) == 0)
 				{
 					// Load / store half word
-					cpu_Instr_Type = cpu_Prefetch_And_Load_Store_TMB;
-					cpu_Next_Load_Store_Type = cpu_Load_Store_Half_TMB;
+					cpu_Instr_Type = cpu_Prefetch_And_Load_Store;
+					cpu_Next_Load_Store_Type = cpu_Load_Store_Half;
 					cpu_Sign_Extend_Load = false;
 
 					cpu_LS_Is_Load = (cpu_Instr_2 & 0x800) == 0x800;
@@ -636,8 +643,8 @@ namespace GBAHawk
 				else
 				{
 					// SP relative load store
-					cpu_Instr_Type = cpu_Prefetch_And_Load_Store_TMB;
-					cpu_Next_Load_Store_Type = cpu_Load_Store_Word_TMB;
+					cpu_Instr_Type = cpu_Prefetch_And_Load_Store;
+					cpu_Next_Load_Store_Type = cpu_Load_Store_Word;
 
 					cpu_LS_Is_Load = (cpu_Instr_2 & 0x800) == 0x800;
 
@@ -689,8 +696,8 @@ namespace GBAHawk
 						if ((cpu_Instr_2 & 0x600) == 0x400)
 						{
 							// Push / Pop
-							cpu_Instr_Type = cpu_Prefetch_And_Load_Store_TMB;
-							cpu_Next_Load_Store_Type = cpu_Multi_Load_Store_TMB;
+							cpu_Instr_Type = cpu_Prefetch_And_Load_Store;
+							cpu_Next_Load_Store_Type = cpu_Multi_Load_Store;
 
 							cpu_LS_Is_Load = (cpu_Instr_2 & 0x800) == 0x800;
 
@@ -770,8 +777,8 @@ namespace GBAHawk
 				if ((cpu_Instr_2 & 0x1000) == 0)
 				{
 					// Multiple Load/Store
-					cpu_Instr_Type = cpu_Prefetch_And_Load_Store_TMB;
-					cpu_Next_Load_Store_Type = cpu_Multi_Load_Store_TMB;
+					cpu_Instr_Type = cpu_Prefetch_And_Load_Store;
+					cpu_Next_Load_Store_Type = cpu_Multi_Load_Store;
 
 					cpu_LS_Is_Load = (cpu_Instr_2 & 0x800) == 0x800;
 
