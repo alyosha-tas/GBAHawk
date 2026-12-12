@@ -2534,12 +2534,13 @@ namespace GBAHawk
 				}
 				break;
 
-			case cpu_Internal_And_Branch_3_ARM:
+			case cpu_Internal_And_Branch_3:
 				// This code path comes from an ALU instruction in ARM mode using R15 as the destination register
 				// and the shift is defined by another register (therefore taking an extra cycle to complete)
 				if (cpu_Fetch_Cnt == 0)
 				{
-					cpu_Fetch_Wait = Wait_State_Access_32_Instr(cpu_Regs[15], cpu_Seq_Access);
+					if (cpu_Thumb_Mode) { cpu_Fetch_Wait = Wait_State_Access_16_Instr(cpu_Regs[15], cpu_Seq_Access); }
+					else { cpu_Fetch_Wait = Wait_State_Access_32_Instr(cpu_Regs[15], cpu_Seq_Access); }
 
 					cpu_IRQ_Input_Use = cpu_IRQ_Input;
 				}
@@ -2548,7 +2549,8 @@ namespace GBAHawk
 
 				if (cpu_Fetch_Cnt == cpu_Fetch_Wait)
 				{
-					cpu_Instr_0 = Read_Memory_32(cpu_Regs[15]);
+					if (cpu_Thumb_Mode) { cpu_Instr_0 = Read_Memory_16(cpu_Regs[15]); }
+					else { cpu_Instr_0 = Read_Memory_32(cpu_Regs[15]); }
 
 					cpu_Instr_Type = cpu_Internal_And_Branch_4_ARM;
 
@@ -3391,7 +3393,6 @@ namespace GBAHawk
 
 			// All of the special Bx to thumb with no pipeline flush cases go here
 			case cpu_Internal_And_Prefetch_3_ARM_Spec_Bx:
-			case cpu_Internal_And_Branch_3_ARM_Spec_Bx:
 			case cpu_Prefetch_And_Load_Store_ARM_Spec_Bx:
 			case cpu_Load_Store_Word_ARM_Spec_Bx:
 			case cpu_Load_Store_Half_ARM_Spec_Bx:
@@ -3956,59 +3957,17 @@ namespace GBAHawk
 						cpu_Swap_Regs((cpu_Regs[17] & 0x1F) | 0x10, false, true);
 					}
 
-					if (cpu_FlagTget()) { cpu_Thumb_Mode = true; cpu_Clear_Pipeline = true; }
-					else { cpu_Thumb_Mode = false; }
-
-					cpu_ALU_S_Bit = false;
-				}
-
-				// Invalidate instruction pipeline if necessary
-				if (cpu_Clear_Pipeline)
-				{
-					if (cpu_Thumb_Mode) { cpu_Instr_Type = cpu_Prefetch_Only; }
-					else { cpu_Instr_Type = cpu_Prefetch_Only; }
-					cpu_Seq_Access = false;
-				}
-				else
-				{
-					cpu_Regs[15] += 4;
-
-					cpu_Instr_2 = cpu_Instr_1;
-					cpu_Instr_1 = cpu_Instr_0;
-
-					if (cpu_IRQ_Input_Use && !cpu_FlagI_Old) { cpu_Instr_Type = cpu_Prefetch_IRQ; }
-					else { cpu_Decode_ARM(); }
-
-					// instructions with internal cycles revert to non-sequential accesses 
-					cpu_Seq_Access = false;
-				}
-				break;
-
-				// TODO: check how this works
-			case cpu_Internal_And_Branch_4_ARM_Spec_Bx:
-				// This code path comes from an ALU instruction in ARM mode using R15 as the destination register
-				// and is the second half of the (implied) branch. No memory access, and no possible cycle save due to branch
-				cpu_Regs[15] = cpu_Regs[18];
-
-				cpu_IRQ_Input_Use = cpu_IRQ_Input;
-
-				cpu_FlagI_Old = cpu_FlagIget();
-
-				// if S bit set in the instruction (can only happen in ARM mode) copy SPSR to CPSR
-				if (cpu_ALU_S_Bit)
-				{
-					if (((cpu_Regs[16] & 0x1F) == 0x10) || ((cpu_Regs[16] & 0x1F) == 0x1F))
+					// invalidate the pipeline if we switched modes
+					if (!cpu_Thumb_Mode_Old)
 					{
-						//Console.WriteLine("using reg swap on bad mode");
+						if (cpu_FlagTget()) { cpu_Thumb_Mode = true; cpu_Clear_Pipeline = true; }
+						else { cpu_Thumb_Mode = false; }
 					}
 					else
 					{
-						//upper bit of mode must always be set
-						cpu_Swap_Regs((cpu_Regs[17] & 0x1F) | 0x10, false, true);
+						if (!cpu_FlagTget()) { cpu_Thumb_Mode = false; cpu_Clear_Pipeline = true; }
+						else { cpu_Thumb_Mode = true; }
 					}
-
-					if (cpu_FlagTget()) { cpu_Thumb_Mode = true; }
-					else { cpu_Thumb_Mode = false; cpu_Clear_Pipeline = true; }
 
 					cpu_ALU_S_Bit = false;
 				}
@@ -4016,19 +3975,23 @@ namespace GBAHawk
 				// Invalidate instruction pipeline if necessary
 				if (cpu_Clear_Pipeline)
 				{
-					if (cpu_Thumb_Mode) { cpu_Instr_Type = cpu_Prefetch_Only; }
-					else { cpu_Instr_Type = cpu_Prefetch_Only; }
+					cpu_Instr_Type = cpu_Prefetch_Only;
 					cpu_Seq_Access = false;
 				}
 				else
 				{
-					cpu_Regs[15] += 2;
+					if (cpu_Thumb_Mode) { cpu_Regs[15] += 2; }
+					else { cpu_Regs[15] += 4; }
 
 					cpu_Instr_2 = cpu_Instr_1;
 					cpu_Instr_1 = cpu_Instr_0;
 
 					if (cpu_IRQ_Input_Use && !cpu_FlagI_Old) { cpu_Instr_Type = cpu_Prefetch_IRQ; }
-					else { cpu_Decode_TMB(); }
+					else
+					{
+						if (cpu_Thumb_Mode) { cpu_Decode_TMB(); }
+						else { cpu_Decode_ARM(); }
+					}
 
 					// instructions with internal cycles revert to non-sequential accesses 
 					cpu_Seq_Access = false;
@@ -4144,59 +4107,17 @@ namespace GBAHawk
 									cpu_Swap_Regs((cpu_Regs[17] & 0x1F) | 0x10, false, true);
 								}
 
-								if (cpu_FlagTget()) { cpu_Thumb_Mode = true; cpu_Clear_Pipeline = true; }
-								else { cpu_Thumb_Mode = false; }
-
-								cpu_ALU_S_Bit = false;
-							}
-
-							// Invalidate instruction pipeline if necessary
-							if (cpu_Clear_Pipeline)
-							{
-								if (cpu_Thumb_Mode) { cpu_Instr_Type = cpu_Prefetch_Only; }
-								else { cpu_Instr_Type = cpu_Prefetch_Only; }
-								cpu_Seq_Access = false;
-							}
-							else
-							{
-								cpu_Regs[15] += 4;
-
-								cpu_Instr_2 = cpu_Instr_1;
-								cpu_Instr_1 = cpu_Instr_0;
-
-								if (cpu_IRQ_Input_Use && !cpu_FlagI_Old) { cpu_Instr_Type = cpu_Prefetch_IRQ; }
-								else { cpu_Decode_ARM(); }
-
-								// instructions with internal cycles revert to non-sequential accesses 
-								cpu_Seq_Access = false;
-							}
-							break;
-
-						// TODO: check how this works
-						case cpu_Internal_And_Branch_4_ARM_Spec_Bx:
-							// This code path comes from an ALU instruction in ARM mode using R15 as the destination register
-							// and is the second half of the (implied) branch. No memory access, and no possible cycle save due to branch
-							cpu_Regs[15] = cpu_Regs[18];
-
-							cpu_IRQ_Input_Use = cpu_IRQ_Input;
-
-							cpu_FlagI_Old = cpu_FlagIget();
-
-							// if S bit set in the instruction (can only happen in ARM mode) copy SPSR to CPSR
-							if (cpu_ALU_S_Bit)
-							{
-								if (((cpu_Regs[16] & 0x1F) == 0x10) || ((cpu_Regs[16] & 0x1F) == 0x1F))
+								// invalidate the pipeline if we switched modes
+								if (!cpu_Thumb_Mode_Old)
 								{
-									//Console.WriteLine("using reg swap on bad mode");
+									if (cpu_FlagTget()) { cpu_Thumb_Mode = true; cpu_Clear_Pipeline = true; }
+									else { cpu_Thumb_Mode = false; }
 								}
 								else
 								{
-									//upper bit of mode must always be set
-									cpu_Swap_Regs((cpu_Regs[17] & 0x1F) | 0x10, false, true);
+									if (!cpu_FlagTget()) { cpu_Thumb_Mode = false; cpu_Clear_Pipeline = true; }
+									else { cpu_Thumb_Mode = true; }
 								}
-
-								if (cpu_FlagTget()) { cpu_Thumb_Mode = true; }
-								else { cpu_Thumb_Mode = false; cpu_Clear_Pipeline = true; }
 
 								cpu_ALU_S_Bit = false;
 							}
@@ -4204,19 +4125,23 @@ namespace GBAHawk
 							// Invalidate instruction pipeline if necessary
 							if (cpu_Clear_Pipeline)
 							{
-								if (cpu_Thumb_Mode) { cpu_Instr_Type = cpu_Prefetch_Only; }
-								else { cpu_Instr_Type = cpu_Prefetch_Only; }
+								cpu_Instr_Type = cpu_Prefetch_Only;
 								cpu_Seq_Access = false;
 							}
 							else
 							{
-								cpu_Regs[15] += 2;
+								if (cpu_Thumb_Mode) { cpu_Regs[15] += 2; }
+								else { cpu_Regs[15] += 4; }
 
 								cpu_Instr_2 = cpu_Instr_1;
 								cpu_Instr_1 = cpu_Instr_0;
 
 								if (cpu_IRQ_Input_Use && !cpu_FlagI_Old) { cpu_Instr_Type = cpu_Prefetch_IRQ; }
-								else { cpu_Decode_TMB(); }
+								else
+								{
+									if (cpu_Thumb_Mode) { cpu_Decode_TMB(); }
+									else { cpu_Decode_ARM(); }
+								}
 
 								// instructions with internal cycles revert to non-sequential accesses 
 								cpu_Seq_Access = false;

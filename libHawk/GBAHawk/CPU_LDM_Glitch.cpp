@@ -194,7 +194,7 @@ namespace GBAHawk
 
 							// register shifts take an extra cycle
 							if (cpu_Instr_Type == cpu_Internal_And_Prefetch) { cpu_Instr_Type = cpu_Internal_And_Prefetch_2; }
-							else if (cpu_Instr_Type == cpu_Internal_And_Branch_2) { cpu_Instr_Type = cpu_Internal_And_Branch_3_ARM; }
+							else if (cpu_Instr_Type == cpu_Internal_And_Branch_2) { cpu_Instr_Type = cpu_Internal_And_Branch_3; }
 						}
 
 						cpu_ALU_Shift_Carry = (uint32_t)(cpu_FlagCget() ? 1 : 0);

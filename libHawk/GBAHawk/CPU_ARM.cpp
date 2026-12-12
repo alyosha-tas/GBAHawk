@@ -233,7 +233,7 @@ namespace GBAHawk
 
 							// register shifts take an extra cycle
 							if (cpu_Instr_Type == cpu_Internal_And_Prefetch) { cpu_Instr_Type = cpu_Internal_And_Prefetch_2; }
-							else if (cpu_Instr_Type == cpu_Internal_And_Branch_2) { cpu_Instr_Type = cpu_Internal_And_Branch_3_ARM; }
+							else if (cpu_Instr_Type == cpu_Internal_And_Branch_2) { cpu_Instr_Type = cpu_Internal_And_Branch_3; }
 						}
 
 						cpu_ALU_Shift_Carry = (uint32_t)(cpu_FlagCget() ? 1 : 0);
@@ -1332,29 +1332,6 @@ namespace GBAHawk
 
 						cpu_Seq_Access = true;
 					}
-
-					cpu_Fetch_Cnt = 0;
-					cpu_Fetch_Wait = 0;
-				}
-				break;
-
-			case cpu_Internal_And_Branch_3_ARM_Spec_Bx:
-				// This code path comes from an ALU instruction in ARM mode using R15 as the destination register
-				// and the shift is defined by another register (therefore taking an extra cycle to complete)
-				if (cpu_Fetch_Cnt == 0)
-				{
-					cpu_Fetch_Wait = Wait_State_Access_16_Instr(cpu_Regs[15], cpu_Seq_Access);
-
-					cpu_IRQ_Input_Use = cpu_IRQ_Input;
-				}
-
-				cpu_Fetch_Cnt += 1;
-
-				if (cpu_Fetch_Cnt == cpu_Fetch_Wait)
-				{
-					cpu_Instr_0 = Read_Memory_16(cpu_Regs[15]);
-
-					cpu_Instr_Type = cpu_Internal_And_Branch_4_ARM_Spec_Bx;
 
 					cpu_Fetch_Cnt = 0;
 					cpu_Fetch_Wait = 0;
