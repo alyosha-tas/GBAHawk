@@ -166,7 +166,7 @@ namespace GBAHawk
 						}
 
 						// even TST / TEQ / CMP / CMN take the branch path, but don't reset the pipeline
-						cpu_Instr_Type = cpu_Dest_Is_R15 ? cpu_Internal_And_Branch_2_ARM : cpu_Internal_And_Prefetch;
+						cpu_Instr_Type = cpu_Dest_Is_R15 ? cpu_Internal_And_Branch_2 : cpu_Internal_And_Prefetch;
 
 						bool is_RRX = false;
 
@@ -194,7 +194,7 @@ namespace GBAHawk
 
 							// register shifts take an extra cycle
 							if (cpu_Instr_Type == cpu_Internal_And_Prefetch) { cpu_Instr_Type = cpu_Internal_And_Prefetch_2; }
-							else if (cpu_Instr_Type == cpu_Internal_And_Branch_2_ARM) { cpu_Instr_Type = cpu_Internal_And_Branch_3_ARM; }
+							else if (cpu_Instr_Type == cpu_Internal_And_Branch_2) { cpu_Instr_Type = cpu_Internal_And_Branch_3_ARM; }
 						}
 
 						cpu_ALU_Shift_Carry = (uint32_t)(cpu_FlagCget() ? 1 : 0);
@@ -385,7 +385,7 @@ namespace GBAHawk
 					cpu_LDM_Glitch_Store = true;
 
 					// even TST / TEQ / CMP / CMN take the branch path, but don't reset the pipeline
-					cpu_Instr_Type = cpu_Dest_Is_R15 ? cpu_Internal_And_Branch_2_ARM : cpu_Internal_And_Prefetch;
+					cpu_Instr_Type = cpu_Dest_Is_R15 ? cpu_Internal_And_Branch_2 : cpu_Internal_And_Prefetch;
 
 					// calculate immedaite value
 					cpu_ALU_Temp_Val = cpu_Instr_2 & 0xFF;

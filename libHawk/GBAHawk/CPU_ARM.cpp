@@ -28,7 +28,7 @@ namespace GBAHawk
 
 		cpu_ALU_Temp_Val = cpu_ALU_Temp_S_Val = cpu_ALU_Shift_Carry = 0;
 
-		cpu_Thumb_Mode = false; // Reset is exitted in ARM mode
+		cpu_Thumb_Mode = cpu_Thumb_Mode_Old = false; // Reset is exitted in ARM mode
 
 		cpu_Instr_Type = cpu_Internal_Reset_1; // 2 internal cycles pass after rest before instruction fetching begins
 
@@ -212,7 +212,7 @@ namespace GBAHawk
 						}
 
 						// even TST / TEQ / CMP / CMN take the branch path, but don't reset the pipeline
-						cpu_Instr_Type = cpu_Dest_Is_R15 ? cpu_Internal_And_Branch_2_ARM : cpu_Internal_And_Prefetch;
+						cpu_Instr_Type = cpu_Dest_Is_R15 ? cpu_Internal_And_Branch_2 : cpu_Internal_And_Prefetch;
 
 						bool is_RRX = false;
 
@@ -233,7 +233,7 @@ namespace GBAHawk
 
 							// register shifts take an extra cycle
 							if (cpu_Instr_Type == cpu_Internal_And_Prefetch) { cpu_Instr_Type = cpu_Internal_And_Prefetch_2; }
-							else if (cpu_Instr_Type == cpu_Internal_And_Branch_2_ARM) { cpu_Instr_Type = cpu_Internal_And_Branch_3_ARM; }
+							else if (cpu_Instr_Type == cpu_Internal_And_Branch_2) { cpu_Instr_Type = cpu_Internal_And_Branch_3_ARM; }
 						}
 
 						cpu_ALU_Shift_Carry = (uint32_t)(cpu_FlagCget() ? 1 : 0);
@@ -422,7 +422,7 @@ namespace GBAHawk
 					}
 
 					// even TST / TEQ / CMP / CMN take the branch path, but don't reset the pipeline
-					cpu_Instr_Type = cpu_Dest_Is_R15 ? cpu_Internal_And_Branch_2_ARM : cpu_Internal_And_Prefetch;
+					cpu_Instr_Type = cpu_Dest_Is_R15 ? cpu_Internal_And_Branch_2 : cpu_Internal_And_Prefetch;
 
 					// calculate immedaite value
 					cpu_ALU_Temp_Val = cpu_Instr_2 & 0xFF;
@@ -1324,69 +1324,6 @@ namespace GBAHawk
 					}
 					else
 					{
-						cpu_Instr_2 = cpu_Instr_1;
-						cpu_Instr_1 = cpu_Instr_0;
-
-						if (cpu_IRQ_Input_Use && !cpu_FlagI_Old) { cpu_Instr_Type = cpu_Prefetch_IRQ; }
-						else { cpu_Decode_TMB(); }
-
-						cpu_Seq_Access = true;
-					}
-
-					cpu_Fetch_Cnt = 0;
-					cpu_Fetch_Wait = 0;
-				}
-				break;
-
-			case cpu_Internal_And_Branch_2_ARM_Spec_Bx:
-				// this code path comes from an ALU instruction in ARM mode using R15 as the destination register
-				if (cpu_Fetch_Cnt == 0)
-				{
-					cpu_FlagI_Old = cpu_FlagIget();
-
-					cpu_Fetch_Wait = Wait_State_Access_16_Instr(cpu_Regs[15], cpu_Seq_Access);
-
-					cpu_IRQ_Input_Use = cpu_IRQ_Input;
-				}
-
-				cpu_Fetch_Cnt += 1;
-
-				if (cpu_Fetch_Cnt == cpu_Fetch_Wait)
-				{
-					cpu_Instr_0 = Read_Memory_16(cpu_Regs[15]);
-
-					cpu_Regs[15] = cpu_Regs[18];
-
-					// if S bit set in the instruction (can only happen in ARM mode) copy SPSR to CPSR
-					if (cpu_ALU_S_Bit)
-					{
-						if (((cpu_Regs[16] & 0x1F) == 0x10) || ((cpu_Regs[16] & 0x1F) == 0x1F))
-						{
-							// nothing to swap
-						}
-						else
-						{
-							//upper bit of mode must always be set
-							cpu_Swap_Regs((cpu_Regs[17] & 0x1F) | 0x10, false, true);
-						}
-
-						if (cpu_FlagTget()) { cpu_Thumb_Mode = true; }
-						else { cpu_Thumb_Mode = false; cpu_Clear_Pipeline = true; }
-
-						cpu_ALU_S_Bit = false;
-					}
-
-					// Invalidate instruction pipeline if necessary
-					if (cpu_Clear_Pipeline)
-					{
-						if (cpu_Thumb_Mode) { cpu_Instr_Type = cpu_Prefetch_Only; }
-						else { cpu_Instr_Type = cpu_Prefetch_Only; }
-						cpu_Seq_Access = false;
-					}
-					else
-					{
-						cpu_Regs[15] += 2;
-
 						cpu_Instr_2 = cpu_Instr_1;
 						cpu_Instr_1 = cpu_Instr_0;
 

@@ -1227,6 +1227,7 @@ namespace GBAHawk
 		bool cpu_Clear_Pipeline;
 		bool cpu_Special_Inc;
 		bool cpu_FlagI_Old;
+		bool cpu_Thumb_Mode_Old;
 		bool cpu_LDM_Glitch_Mode;
 		bool cpu_LDM_Glitch_Store;
 
@@ -1691,7 +1692,7 @@ namespace GBAHawk
 		const static uint16_t cpu_Internal_And_Prefetch_2 = 1;
 		const static uint16_t cpu_Internal_And_Prefetch_3_ARM = 2;
 		const static uint16_t cpu_Internal_And_Branch_1 = 3;
-		const static uint16_t cpu_Internal_And_Branch_2_ARM = 4;
+		const static uint16_t cpu_Internal_And_Branch_2 = 4;
 		const static uint16_t cpu_Internal_And_Branch_3_ARM = 5;
 		const static uint16_t cpu_Prefetch_Only = 6;
 		const static uint16_t cpu_Prefetch_And_Load_Store_ARM = 7;
@@ -1707,7 +1708,6 @@ namespace GBAHawk
 
 		// edge cases where Bx changed to thumb mode without a pipeline flush
 		const static uint16_t cpu_Internal_And_Prefetch_3_ARM_Spec_Bx = 22;
-		const static uint16_t cpu_Internal_And_Branch_2_ARM_Spec_Bx = 24;
 		const static uint16_t cpu_Internal_And_Branch_3_ARM_Spec_Bx = 25;
 		const static uint16_t cpu_Prefetch_And_Load_Store_ARM_Spec_Bx = 27;
 		const static uint16_t cpu_Load_Store_Word_ARM_Spec_Bx = 28;
@@ -3458,6 +3458,7 @@ namespace GBAHawk
 			saver = bool_saver(cpu_Clear_Pipeline, saver);
 			saver = bool_saver(cpu_Special_Inc, saver);
 			saver = bool_saver(cpu_FlagI_Old, saver);
+			saver = bool_saver(cpu_Thumb_Mode_Old, saver);
 			saver = bool_saver(cpu_LDM_Glitch_Mode, saver);
 			saver = bool_saver(cpu_LDM_Glitch_Store, saver);
 
@@ -3577,6 +3578,7 @@ namespace GBAHawk
 			loader = bool_loader(&cpu_Clear_Pipeline, loader);
 			loader = bool_loader(&cpu_Special_Inc, loader);
 			loader = bool_loader(&cpu_FlagI_Old, loader);
+			loader = bool_loader(&cpu_Thumb_Mode_Old, loader);
 			loader = bool_loader(&cpu_LDM_Glitch_Mode, loader);
 			loader = bool_loader(&cpu_LDM_Glitch_Store, loader);
 
