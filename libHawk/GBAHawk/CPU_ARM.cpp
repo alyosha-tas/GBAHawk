@@ -1489,7 +1489,7 @@ namespace GBAHawk
 						{
 							// Invalidate instruction pipeline
 							cpu_Invalidate_Pipeline = true;
-							cpu_Instr_Type = cpu_Internal_Can_Save_TMB;
+							cpu_Instr_Type = cpu_Internal_Can_Save;
 						}
 						else if (cpu_Overwrite_Base_Reg && (cpu_Base_Reg == 15))
 						{
@@ -1497,12 +1497,12 @@ namespace GBAHawk
 							// address uses pre-incremented value
 							cpu_Regs[15] += 2;
 							cpu_Invalidate_Pipeline = true;
-							cpu_Instr_Type = cpu_Internal_Can_Save_TMB;
+							cpu_Instr_Type = cpu_Internal_Can_Save;
 						}
 						else
 						{
 							// if the next cycle is a memory access, one cycle can be saved
-							cpu_Instr_Type = cpu_Internal_Can_Save_TMB;
+							cpu_Instr_Type = cpu_Internal_Can_Save;
 						}
 					}
 					else
@@ -1596,7 +1596,7 @@ namespace GBAHawk
 						{
 							// Invalidate instruction pipeline
 							cpu_Invalidate_Pipeline = true;
-							cpu_Instr_Type = cpu_Internal_Can_Save_TMB;
+							cpu_Instr_Type = cpu_Internal_Can_Save;
 						}
 						else if (cpu_Overwrite_Base_Reg && (cpu_Base_Reg == 15))
 						{
@@ -1604,12 +1604,12 @@ namespace GBAHawk
 							// address uses incremented value
 							cpu_Regs[15] += 2;
 							cpu_Invalidate_Pipeline = true;
-							cpu_Instr_Type = cpu_Internal_Can_Save_TMB;
+							cpu_Instr_Type = cpu_Internal_Can_Save;
 						}
 						else
 						{
 							// if the next cycle is a memory access, one cycle can be saved
-							cpu_Instr_Type = cpu_Internal_Can_Save_TMB;
+							cpu_Instr_Type = cpu_Internal_Can_Save;
 						}
 					}
 					else
@@ -1676,7 +1676,7 @@ namespace GBAHawk
 						{
 							// Invalidate instruction pipeline
 							cpu_Invalidate_Pipeline = true;
-							cpu_Instr_Type = cpu_Internal_Can_Save_TMB;
+							cpu_Instr_Type = cpu_Internal_Can_Save;
 						}
 						else if (cpu_Overwrite_Base_Reg && (cpu_Base_Reg == 15))
 						{
@@ -1684,12 +1684,12 @@ namespace GBAHawk
 							// address uses incremented value
 							cpu_Regs[15] += 2;
 							cpu_Invalidate_Pipeline = true;
-							cpu_Instr_Type = cpu_Internal_Can_Save_TMB;
+							cpu_Instr_Type = cpu_Internal_Can_Save;
 						}
 						else
 						{
 							// if the next cycle is a memory access, one cycle can be saved
-							cpu_Instr_Type = cpu_Internal_Can_Save_TMB;
+							cpu_Instr_Type = cpu_Internal_Can_Save;
 						}
 					}
 					else
@@ -1817,13 +1817,12 @@ namespace GBAHawk
 								cpu_Invalidate_Pipeline = true;
 								cpu_Seq_Access = false;
 
-								if (cpu_Thumb_Mode) { cpu_Instr_Type = cpu_Internal_Can_Save_TMB; }
-								else { cpu_Instr_Type = cpu_Internal_Can_Save_ARM; }
+								cpu_Instr_Type = cpu_Internal_Can_Save;
 							}
 							else
 							{
 								// if the next cycle is a memory access, one cycle can be saved
-								cpu_Instr_Type = cpu_Internal_Can_Save_TMB;
+								cpu_Instr_Type = cpu_Internal_Can_Save;
 
 								cpu_Seq_Access = false;
 							}
@@ -1887,13 +1886,13 @@ namespace GBAHawk
 							cpu_FlagCset((cpu_ALU_Temp_Val & 0x20000000) == 0x20000000);
 							cpu_FlagVset((cpu_ALU_Temp_Val & 0x10000000) == 0x10000000);
 
-							cpu_Instr_Type = cpu_Internal_Can_Save_TMB;
+							cpu_Instr_Type = cpu_Internal_Can_Save;
 						}
 						else
 						{
 							// if the next cycle is a memory access, one cycle can be saved
 							cpu_Regs[cpu_Temp_Reg_Ptr] = cpu_ALU_Temp_Val;
-							cpu_Instr_Type = cpu_Internal_Can_Save_TMB;
+							cpu_Instr_Type = cpu_Internal_Can_Save;
 						}
 					}
 					else
@@ -1980,7 +1979,7 @@ namespace GBAHawk
 
 						cpu_Regs[cpu_Base_Reg_2] = cpu_Temp_Data;
 
-						cpu_Instr_Type = cpu_Internal_Can_Save_TMB;
+						cpu_Instr_Type = cpu_Internal_Can_Save;
 						cpu_Invalidate_Pipeline = (cpu_Base_Reg_2 == 15);
 
 						// unlock the bus

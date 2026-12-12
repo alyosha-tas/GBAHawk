@@ -1735,8 +1735,7 @@ namespace GBAHawk
 		// These operations are all internal cycles, they can take place whilea DMA is occuring
 		const static uint16_t cpu_Internal_And_Branch_4_ARM = 62;
 		const static uint16_t cpu_Internal_And_Branch_4_ARM_Spec_Bx = 63;
-		const static uint16_t cpu_Internal_Can_Save_ARM = 64;
-		const static uint16_t cpu_Internal_Can_Save_TMB = 65;
+		const static uint16_t cpu_Internal_Can_Save = 64;
 		const static uint16_t cpu_Internal_Halted = 66;
 		const static uint16_t cpu_Multiply_Cycles = 67;
 		const static uint16_t cpu_Pause_For_DMA = 68;

@@ -2359,14 +2359,14 @@ namespace GBAHawk
 					{
 						cpu_Instr_0 = Read_Memory_16(cpu_Regs[15]);
 						cpu_Regs[15] += 2;
-						cpu_Instr_Type = cpu_Internal_Can_Save_TMB;
 					}
 					else
 					{
 						cpu_Instr_0 = Read_Memory_32(cpu_Regs[15]);
 						cpu_Regs[15] += 4;
-						cpu_Instr_Type = cpu_Internal_Can_Save_ARM;
 					}
+
+					cpu_Instr_Type = cpu_Internal_Can_Save;
 
 					// instructions with internal cycles revert to non-sequential accesses 
 					cpu_Seq_Access = false;
@@ -2639,7 +2639,6 @@ namespace GBAHawk
 						{
 							// Invalidate instruction pipeline
 							cpu_Invalidate_Pipeline = true;
-							cpu_Instr_Type = cpu_Internal_Can_Save_ARM;
 						}
 						else if (cpu_Overwrite_Base_Reg && (cpu_Base_Reg == 15))
 						{
@@ -2647,13 +2646,10 @@ namespace GBAHawk
 							// address uses pre-incremented value
 							cpu_Regs[15] += 4;
 							cpu_Invalidate_Pipeline = true;
-							cpu_Instr_Type = cpu_Internal_Can_Save_ARM;
 						}
-						else
-						{
-							// if the next cycle is a memory access, one cycle can be saved
-							cpu_Instr_Type = cpu_Internal_Can_Save_ARM;
-						}
+
+						// Next cycle is always internal
+						cpu_Instr_Type = cpu_Internal_Can_Save;
 					}
 					else
 					{
@@ -2746,7 +2742,6 @@ namespace GBAHawk
 						{
 							// Invalidate instruction pipeline
 							cpu_Invalidate_Pipeline = true;
-							cpu_Instr_Type = cpu_Internal_Can_Save_ARM;
 						}
 						else if (cpu_Overwrite_Base_Reg && (cpu_Base_Reg == 15))
 						{
@@ -2754,13 +2749,10 @@ namespace GBAHawk
 							// address uses incremented value
 							cpu_Regs[15] += 4;
 							cpu_Invalidate_Pipeline = true;
-							cpu_Instr_Type = cpu_Internal_Can_Save_ARM;
 						}
-						else
-						{
-							// if the next cycle is a memory access, one cycle can be saved
-							cpu_Instr_Type = cpu_Internal_Can_Save_ARM;
-						}
+
+						// Next cycle is always internal
+						cpu_Instr_Type = cpu_Internal_Can_Save;
 					}
 					else
 					{
@@ -2826,7 +2818,6 @@ namespace GBAHawk
 						{
 							// Invalidate instruction pipeline
 							cpu_Invalidate_Pipeline = true;
-							cpu_Instr_Type = cpu_Internal_Can_Save_ARM;
 						}
 						else if (cpu_Overwrite_Base_Reg && (cpu_Base_Reg == 15))
 						{
@@ -2834,13 +2825,10 @@ namespace GBAHawk
 							// address uses incremented value
 							cpu_Regs[15] += 4;
 							cpu_Invalidate_Pipeline = true;
-							cpu_Instr_Type = cpu_Internal_Can_Save_ARM;
 						}
-						else
-						{
-							// if the next cycle is a memory access, one cycle can be saved
-							cpu_Instr_Type = cpu_Internal_Can_Save_ARM;
-						}
+
+						// Next cycle is always internal
+						cpu_Instr_Type = cpu_Internal_Can_Save;
 					}
 					else
 					{
@@ -2967,13 +2955,13 @@ namespace GBAHawk
 								cpu_Invalidate_Pipeline = true;
 								cpu_Seq_Access = false;
 
-								if (cpu_Thumb_Mode) { cpu_Instr_Type = cpu_Internal_Can_Save_TMB; }
-								else { cpu_Instr_Type = cpu_Internal_Can_Save_ARM; }
+								// Next cycle is always internal
+								cpu_Instr_Type = cpu_Internal_Can_Save;
 							}
 							else
 							{
 								// if the next cycle is a memory access, one cycle can be saved
-								cpu_Instr_Type = cpu_Internal_Can_Save_ARM;
+								cpu_Instr_Type = cpu_Internal_Can_Save;
 
 								cpu_Seq_Access = false;
 							}
@@ -3037,13 +3025,13 @@ namespace GBAHawk
 							cpu_FlagCset((cpu_ALU_Temp_Val & 0x20000000) == 0x20000000);
 							cpu_FlagVset((cpu_ALU_Temp_Val & 0x10000000) == 0x10000000);
 
-							cpu_Instr_Type = cpu_Internal_Can_Save_ARM;
+							cpu_Instr_Type = cpu_Internal_Can_Save;
 						}
 						else
 						{
 							// if the next cycle is a memory access, one cycle can be saved
 							cpu_Regs[cpu_Temp_Reg_Ptr] = cpu_ALU_Temp_Val;
-							cpu_Instr_Type = cpu_Internal_Can_Save_ARM;
+							cpu_Instr_Type = cpu_Internal_Can_Save;
 						}
 					}
 					else
@@ -3166,7 +3154,7 @@ namespace GBAHawk
 
 						cpu_Regs[cpu_Base_Reg_2] = cpu_Temp_Data;
 
-						cpu_Instr_Type = cpu_Internal_Can_Save_ARM;
+						cpu_Instr_Type = cpu_Internal_Can_Save;
 						cpu_Invalidate_Pipeline = (cpu_Base_Reg_2 == 15);
 
 						// unlock the bus
@@ -3450,12 +3438,12 @@ namespace GBAHawk
 						{
 							// Invalidate instruction pipeline
 							cpu_Invalidate_Pipeline = true;
-							cpu_Instr_Type = cpu_Internal_Can_Save_TMB;
+							cpu_Instr_Type = cpu_Internal_Can_Save;
 						}
 						else
 						{
 							// if the next cycle is a memory access, one cycle can be saved
-							cpu_Instr_Type = cpu_Internal_Can_Save_TMB;
+							cpu_Instr_Type = cpu_Internal_Can_Save;
 						}
 					}
 					else
@@ -3542,12 +3530,12 @@ namespace GBAHawk
 						{
 							// Invalidate instruction pipeline
 							cpu_Invalidate_Pipeline = true;
-							cpu_Instr_Type = cpu_Internal_Can_Save_TMB;
+							cpu_Instr_Type = cpu_Internal_Can_Save;
 						}
 						else
 						{
 							// if the next cycle is a memory access, one cycle can be saved
-							cpu_Instr_Type = cpu_Internal_Can_Save_TMB;
+							cpu_Instr_Type = cpu_Internal_Can_Save;
 						}
 					}
 					else
@@ -3606,12 +3594,12 @@ namespace GBAHawk
 						{
 							// Invalidate instruction pipeline
 							cpu_Invalidate_Pipeline = true;
-							cpu_Instr_Type = cpu_Internal_Can_Save_TMB;
+							cpu_Instr_Type = cpu_Internal_Can_Save;
 						}
 						else
 						{
 							// if the next cycle is a memory access, one cycle can be saved
-							cpu_Instr_Type = cpu_Internal_Can_Save_TMB;
+							cpu_Instr_Type = cpu_Internal_Can_Save;
 						}
 					}
 					else
@@ -3710,12 +3698,12 @@ namespace GBAHawk
 								// Invalidate instruction pipeline
 								cpu_Invalidate_Pipeline = true;
 								cpu_Seq_Access = false;
-								cpu_Instr_Type = cpu_Internal_Can_Save_TMB;
+								cpu_Instr_Type = cpu_Internal_Can_Save;
 							}
 							else
 							{
 								// if the next cycle is a memory access, one cycle can be saved
-								cpu_Instr_Type = cpu_Internal_Can_Save_TMB;
+								cpu_Instr_Type = cpu_Internal_Can_Save;
 								cpu_Seq_Access = false;
 							}
 						}
@@ -4021,7 +4009,7 @@ namespace GBAHawk
 				}
 				break;
 
-			case cpu_Internal_Can_Save_ARM:
+			case cpu_Internal_Can_Save:
 				// Last Internal cycle of an instruction, note that the actual operation was already completed
 				// This cycle is interruptable
 				// acording to ARM documentation, this cycle can be combined with the following memory access
@@ -4039,43 +4027,26 @@ namespace GBAHawk
 					cpu_Instr_2 = cpu_Instr_1;
 					cpu_Instr_1 = cpu_Instr_0;
 
-					if (cpu_LDM_Glitch_Mode)
+					if (cpu_Thumb_Mode)
 					{
 						if (cpu_IRQ_Input_Use && !cpu_FlagIget()) { cpu_Instr_Type = cpu_Prefetch_IRQ; }
-						else { cpu_LDM_Glitch_Decode_ARM(); }
+						else { cpu_Decode_TMB(); }
 						cpu_LDM_Glitch_Mode = false;
 					}
 					else
 					{
-						if (cpu_IRQ_Input_Use && !cpu_FlagIget()) { cpu_Instr_Type = cpu_Prefetch_IRQ; }
-						else { cpu_Decode_ARM(); }
+						if (cpu_LDM_Glitch_Mode)
+						{
+							if (cpu_IRQ_Input_Use && !cpu_FlagIget()) { cpu_Instr_Type = cpu_Prefetch_IRQ; }
+							else { cpu_LDM_Glitch_Decode_ARM(); }
+							cpu_LDM_Glitch_Mode = false;
+						}
+						else
+						{
+							if (cpu_IRQ_Input_Use && !cpu_FlagIget()) { cpu_Instr_Type = cpu_Prefetch_IRQ; }
+							else { cpu_Decode_ARM(); }
+						}
 					}
-				}
-
-				cpu_Invalidate_Pipeline = false;
-				break;
-
-			case cpu_Internal_Can_Save_TMB:
-				// Last Internal cycle of an instruction, note that the actual operation was already completed
-				// This cycle is interruptable
-				// acording to ARM documentation, this cycle can be combined with the following memory access
-				// but it appears that the GBA does not do so				
-				cpu_IRQ_Input_Use = cpu_IRQ_Input;
-
-				if (cpu_Invalidate_Pipeline)
-				{
-					cpu_Instr_Type = cpu_Prefetch_Only;
-				}
-				else
-				{
-					// A memory access cycle could be saved here, but the GBA does not seem to implement it
-					// next instruction was already prefetched, decode it here
-					cpu_Instr_2 = cpu_Instr_1;
-					cpu_Instr_1 = cpu_Instr_0;
-
-					if (cpu_IRQ_Input_Use && !cpu_FlagIget()) { cpu_Instr_Type = cpu_Prefetch_IRQ; }
-					else { cpu_Decode_TMB(); }
-					cpu_LDM_Glitch_Mode = false;
 				}
 
 				cpu_Invalidate_Pipeline = false;
@@ -4226,7 +4197,7 @@ namespace GBAHawk
 							}
 							break;
 
-						case cpu_Internal_Can_Save_ARM:
+						case cpu_Internal_Can_Save:
 							// Last Internal cycle of an instruction, note that the actual operation was already completed
 							// This cycle is interruptable
 							// acording to ARM documentation, this cycle can be combined with the following memory access
@@ -4244,43 +4215,26 @@ namespace GBAHawk
 								cpu_Instr_2 = cpu_Instr_1;
 								cpu_Instr_1 = cpu_Instr_0;
 
-								if (cpu_LDM_Glitch_Mode)
+								if (cpu_Thumb_Mode)
 								{
 									if (cpu_IRQ_Input_Use && !cpu_FlagIget()) { cpu_Instr_Type = cpu_Prefetch_IRQ; }
-									else { cpu_LDM_Glitch_Decode_ARM(); }
+									else { cpu_Decode_TMB(); }
 									cpu_LDM_Glitch_Mode = false;
 								}
 								else
 								{
-									if (cpu_IRQ_Input_Use && !cpu_FlagIget()) { cpu_Instr_Type = cpu_Prefetch_IRQ; }
-									else { cpu_Decode_ARM(); }
+									if (cpu_LDM_Glitch_Mode)
+									{
+										if (cpu_IRQ_Input_Use && !cpu_FlagIget()) { cpu_Instr_Type = cpu_Prefetch_IRQ; }
+										else { cpu_LDM_Glitch_Decode_ARM(); }
+										cpu_LDM_Glitch_Mode = false;
+									}
+									else
+									{
+										if (cpu_IRQ_Input_Use && !cpu_FlagIget()) { cpu_Instr_Type = cpu_Prefetch_IRQ; }
+										else { cpu_Decode_ARM(); }
+									}
 								}
-							}
-
-							cpu_Invalidate_Pipeline = false;
-							break;
-
-						case cpu_Internal_Can_Save_TMB:
-							// Last Internal cycle of an instruction, note that the actual operation was already completed
-							// This cycle is interruptable
-							// acording to ARM documentation, this cycle can be combined with the following memory access
-							// but it appears that the GBA does not do so			
-							cpu_IRQ_Input_Use = cpu_IRQ_Input;
-
-							if (cpu_Invalidate_Pipeline)
-							{
-								cpu_Instr_Type = cpu_Prefetch_Only;
-							}
-							else
-							{
-								// A memory access cycle could be saved here, but the GBA does not seem to implement it
-								// next instruction was already prefetched, decode it here
-								cpu_Instr_2 = cpu_Instr_1;
-								cpu_Instr_1 = cpu_Instr_0;
-
-								if (cpu_IRQ_Input_Use && !cpu_FlagIget()) { cpu_Instr_Type = cpu_Prefetch_IRQ; }
-								else { cpu_Decode_TMB(); }
-								cpu_LDM_Glitch_Mode = false;
 							}
 
 							cpu_Invalidate_Pipeline = false;
