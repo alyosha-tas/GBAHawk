@@ -809,7 +809,7 @@ namespace GBAHawk
 			case 0x0:
 			case 0x1:
 				// Multiply
-				cpu_Instr_Type = cpu_Multiply_ARM;
+				cpu_Instr_Type = cpu_Multiply;
 
 				cpu_Calculate_Mul_Cycles();
 
@@ -838,7 +838,7 @@ namespace GBAHawk
 
 			case 0x2:
 				// Multiply Long - Unsigned
-				cpu_Instr_Type = cpu_Multiply_ARM;
+				cpu_Instr_Type = cpu_Multiply;
 
 				cpu_Calculate_Mul_Cycles_UL();
 
@@ -889,7 +889,7 @@ namespace GBAHawk
 
 			case 0x3:
 				// Multiply Long - Signed
-				cpu_Instr_Type = cpu_Multiply_ARM;
+				cpu_Instr_Type = cpu_Multiply;
 
 				cpu_Calculate_Mul_Cycles_SL();
 
@@ -1913,34 +1913,6 @@ namespace GBAHawk
 					cpu_Seq_Access = false; // sequential access always false after memory access
 					cpu_Fetch_Cnt = 0;
 					cpu_Fetch_Wait = 0;
-				}
-				break;
-
-			case cpu_Multiply_ARM_Spec_Bx:
-				// Multiplication with possibly early termination
-				if (cpu_Fetch_Cnt == 0)
-				{
-					cpu_Fetch_Wait = Wait_State_Access_16_Instr(cpu_Regs[15], cpu_Seq_Access);
-
-					cpu_IRQ_Input_Use = cpu_IRQ_Input;
-				}
-
-				cpu_Fetch_Cnt += 1;
-
-				if (cpu_Fetch_Cnt == cpu_Fetch_Wait)
-				{
-					cpu_Instr_0 = Read_Memory_16(cpu_Regs[15]);
-					cpu_Regs[15] += 2;
-
-					cpu_Instr_2 = cpu_Instr_1;
-					cpu_Instr_1 = cpu_Instr_0;
-
-					cpu_Instr_Type = cpu_Multiply_Cycles;
-
-					cpu_Fetch_Cnt = 0;
-					cpu_Fetch_Wait = 0;
-
-					cpu_Seq_Access = true;
 				}
 				break;
 

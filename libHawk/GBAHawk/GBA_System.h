@@ -1700,7 +1700,7 @@ namespace GBAHawk
 		const static uint16_t cpu_Load_Store_Byte_ARM = 10;
 		const static uint16_t cpu_Multi_Load_Store_ARM = 11;
 		const static uint16_t cpu_Load_Store_CPR_ARM = 12;
-		const static uint16_t cpu_Multiply_ARM = 13;
+		const static uint16_t cpu_Multiply = 13;
 		const static uint16_t cpu_Prefetch_Swap_ARM = 14;
 		const static uint16_t cpu_Swap_ARM = 15;
 		const static uint16_t cpu_Prefetch_And_Branch_Ex_ARM = 16;
@@ -1715,7 +1715,6 @@ namespace GBAHawk
 		const static uint16_t cpu_Load_Store_Byte_ARM_Spec_Bx = 30;
 		const static uint16_t cpu_Multi_Load_Store_ARM_Spec_Bx = 31;
 		const static uint16_t cpu_Load_Store_CPR_ARM_Spec_Bx = 32;
-		const static uint16_t cpu_Multiply_ARM_Spec_Bx = 33;
 		const static uint16_t cpu_Prefetch_Swap_ARM_Spec_Bx = 34;
 		const static uint16_t cpu_Swap_ARM_Spec_Bx = 35;
 		const static uint16_t cpu_Prefetch_And_Branch_Ex_ARM_Spec_Bx = 36;
@@ -1725,7 +1724,6 @@ namespace GBAHawk
 		const static uint16_t cpu_Load_Store_Half_TMB = 46;
 		const static uint16_t cpu_Load_Store_Byte_TMB = 47;
 		const static uint16_t cpu_Multi_Load_Store_TMB = 48;
-		const static uint16_t cpu_Multiply_TMB = 49;
 		const static uint16_t cpu_Prefetch_And_Branch_Ex_TMB = 50;
 
 		// SWI and undefined opcode cycles, same for both Thumb and ARM

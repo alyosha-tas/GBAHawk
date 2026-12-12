@@ -772,7 +772,7 @@ namespace GBAHawk
 			case 0x0:
 			case 0x1:
 				// Multiply
-				cpu_Instr_Type = cpu_Multiply_ARM;
+				cpu_Instr_Type = cpu_Multiply;
 
 				cpu_Calculate_Mul_Cycles_LDM();
 
@@ -805,7 +805,7 @@ namespace GBAHawk
 
 			case 0x2:
 				// Multiply Long - Unsigned
-				cpu_Instr_Type = cpu_Multiply_ARM;
+				cpu_Instr_Type = cpu_Multiply;
 
 				cpu_Calculate_Mul_Cycles_UL_LDM();
 
@@ -860,7 +860,7 @@ namespace GBAHawk
 				break;
 			case 0x3:
 				// Multiply Long - Signed
-				cpu_Instr_Type = cpu_Multiply_ARM;
+				cpu_Instr_Type = cpu_Multiply;
 
 				cpu_Calculate_Mul_Cycles_SL_LDM();
 

@@ -3066,11 +3066,12 @@ namespace GBAHawk
 				}
 				break;
 
-			case cpu_Multiply_ARM:
+			case cpu_Multiply:
 				// Multiplication with possibly early termination
 				if (cpu_Fetch_Cnt == 0)
 				{
-					cpu_Fetch_Wait = Wait_State_Access_32_Instr(cpu_Regs[15], cpu_Seq_Access);
+					if (cpu_Thumb_Mode) { cpu_Fetch_Wait = Wait_State_Access_16_Instr(cpu_Regs[15], cpu_Seq_Access); }
+					else { cpu_Fetch_Wait = Wait_State_Access_32_Instr(cpu_Regs[15], cpu_Seq_Access); }
 
 					cpu_IRQ_Input_Use = cpu_IRQ_Input;
 				}
@@ -3079,8 +3080,16 @@ namespace GBAHawk
 
 				if (cpu_Fetch_Cnt == cpu_Fetch_Wait)
 				{
-					cpu_Instr_0 = Read_Memory_32(cpu_Regs[15]);
-					cpu_Regs[15] += 4;
+					if (cpu_Thumb_Mode)
+					{
+						cpu_Instr_0 = Read_Memory_16(cpu_Regs[15]);
+						cpu_Regs[15] += 2;
+					}
+					else
+					{
+						cpu_Instr_0 = Read_Memory_32(cpu_Regs[15]);
+						cpu_Regs[15] += 4;
+					}
 
 					cpu_Instr_2 = cpu_Instr_1;
 					cpu_Instr_1 = cpu_Instr_0;
@@ -3372,7 +3381,6 @@ namespace GBAHawk
 			case cpu_Load_Store_Byte_ARM_Spec_Bx:
 			case cpu_Multi_Load_Store_ARM_Spec_Bx:
 			case cpu_Load_Store_CPR_ARM_Spec_Bx:
-			case cpu_Multiply_ARM_Spec_Bx:
 			case cpu_Prefetch_Swap_ARM_Spec_Bx:
 			case cpu_Swap_ARM_Spec_Bx:
 			case cpu_Prefetch_And_Branch_Ex_ARM_Spec_Bx:
@@ -3731,32 +3739,6 @@ namespace GBAHawk
 
 					cpu_Fetch_Cnt = 0;
 					cpu_Fetch_Wait = 0;
-				}
-				break;
-
-			case cpu_Multiply_TMB:
-				// Multiplication with possibly early termination
-				if (cpu_Fetch_Cnt == 0)
-				{
-					cpu_Fetch_Wait = Wait_State_Access_16_Instr(cpu_Regs[15], cpu_Seq_Access);
-				}
-
-				cpu_Fetch_Cnt += 1;
-
-				if (cpu_Fetch_Cnt == cpu_Fetch_Wait)
-				{
-					cpu_Instr_0 = Read_Memory_16(cpu_Regs[15]);
-					cpu_Regs[15] += 2;
-
-					cpu_Instr_2 = cpu_Instr_1;
-					cpu_Instr_1 = cpu_Instr_0;
-
-					cpu_Instr_Type = cpu_Multiply_Cycles;
-
-					cpu_Fetch_Cnt = 0;
-					cpu_Fetch_Wait = 0;
-
-					cpu_Seq_Access = true;
 				}
 				break;
 

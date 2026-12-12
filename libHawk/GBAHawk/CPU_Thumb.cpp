@@ -419,7 +419,7 @@ namespace GBAHawk
 									break;
 
 								case cpu_Thumb_MUL:
-									cpu_Instr_Type = cpu_Multiply_TMB;
+									cpu_Instr_Type = cpu_Multiply;
 
 									cpu_Calculate_Mul_Cycles();
 
