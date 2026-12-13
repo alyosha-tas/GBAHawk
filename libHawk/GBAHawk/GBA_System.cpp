@@ -1517,6 +1517,7 @@ namespace GBAHawk
 							if (ser_Bit_Count == 17 * ext_num)
 							{
 								// set next console SO to low
+								*Ext_Multi_SO = 0;
 							}
 						}
 					}

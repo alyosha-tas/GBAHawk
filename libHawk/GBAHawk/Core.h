@@ -32,11 +32,6 @@ namespace GBAHawk
 			GBA.RumbleCallback = nullptr;
 			GBA.TraceCallback = nullptr;
 
-			GBA.Ext_Multi_M_Reg_0 = &GBA.Ext_Disconnect_M;
-			GBA.Ext_Multi_M_Reg_1 = &GBA.Ext_Disconnect_M;
-			GBA.Ext_Multi_M_Reg_2 = &GBA.Ext_Disconnect_M;
-			GBA.Ext_Multi_M_Reg_3 = &GBA.Ext_Disconnect_M;
-
 			GBA.System_Reset();
 		};
 
@@ -233,6 +228,11 @@ namespace GBAHawk
 			GBA.Ext_Multi_SD_4 = &GBA.Ext_Disconnect_1;
 			GBA.Ext_Multi_SC = &GBA.Ext_Disconnect_1;
 			GBA.Ext_Multi_SO = &GBA.Ext_Disconnect_1;
+
+			GBA.Ext_Multi_M_Reg_0 = &GBA.Ext_Disconnect_M;
+			GBA.Ext_Multi_M_Reg_1 = &GBA.Ext_Disconnect_M;
+			GBA.Ext_Multi_M_Reg_2 = &GBA.Ext_Disconnect_M;
+			GBA.Ext_Multi_M_Reg_3 = &GBA.Ext_Disconnect_M;
 		}
 
 		void Load_Video_ROM(uint8_t* ext_rom)
