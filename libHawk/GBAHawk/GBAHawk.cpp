@@ -315,7 +315,7 @@ GBAHawk_EXPORT void GBALink_get_video(GBALinkCore* p, uint32_t* dest, uint32_t n
 
 // send audio data to external audio provider
 GBAHawk_EXPORT uint32_t GBALink_get_audio(GBALinkCore* p, int32_t* dest_L_0, int32_t* n_samp_L_0, int32_t* dest_R_0, int32_t* n_samp_R_0,
-														  int32_t* dest_L_1, int32_t* n_samp_L_1, int32_t* dest_R_1, int32_t* n_samp_R_1, bool* enables)
+														  int32_t* dest_L_1, int32_t* n_samp_L_1, int32_t* dest_R_1, int32_t* n_samp_R_1, int32_t* enables)
 {
 	return p->GetAudio(dest_L_0, n_samp_L_0, dest_R_0, n_samp_R_0, dest_L_1, n_samp_L_1, dest_R_1, n_samp_R_1, enables);
 }

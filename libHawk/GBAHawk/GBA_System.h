@@ -55,10 +55,25 @@ namespace GBAHawk
 		uint8_t* Ext_SO = nullptr;
 		uint8_t* Ext_SC = nullptr;
 		uint8_t* Ext_SD = nullptr;
-		uint8_t* Ext_Multi_Start = nullptr;
+		uint8_t* Ext_Multi_SD_1 = nullptr;
+		uint8_t* Ext_Multi_SD_2 = nullptr;
+		uint8_t* Ext_Multi_SD_3 = nullptr;
+		uint8_t* Ext_Multi_SD_4 = nullptr;
+		uint8_t* Ext_Multi_SC = nullptr;
+		uint8_t* Ext_Multi_SO = nullptr;
+
+		uint16_t* Ext_Multi_M_Reg_0 = nullptr;
+		uint16_t* Ext_Multi_M_Reg_1 = nullptr;
+		uint16_t* Ext_Multi_M_Reg_2 = nullptr;
+		uint16_t* Ext_Multi_M_Reg_3 = nullptr;
 
 		uint8_t Ext_Disconnect_1 = 1;
 		uint8_t Ext_Disconnect_0 = 0;
+		uint8_t Ext_Disconnect_X = 0;
+		
+		uint16_t Ext_Disconnect_M = 0xFFFF;
+		
+		uint32_t Ext_Num_Roms = 0;
 
 	# pragma region General System and Prefetch
 
@@ -4201,7 +4216,7 @@ namespace GBAHawk
 		uint8_t ser_SO_Inactive;
 		uint8_t ser_UART_Is_Empty;
 		uint8_t ser_Multi_ID;
-		uint8_t ser_Multi_Start;
+		uint8_t ser_Multi_Current_Player;
 
 		bool ser_Ext_Tick;
 
@@ -4471,6 +4486,8 @@ namespace GBAHawk
 
 		void ser_CTRL_Update(uint16_t value)
 		{
+			uint8_t mode_old = ser_Ctrl_Mode_State;
+			
 			ser_Ctrl_Mode_State = (uint8_t)((value & 0x3000) >> 12);
 
 			if (ser_Mode_State == 3)
@@ -4492,9 +4509,6 @@ namespace GBAHawk
 				}
 				else if (ser_Ctrl_Mode_State == 2)
 				{
-					// multiplayer
-					//ser_CTRL = (uint16_t)((value & 0x7F83) | (ser_CTRL & 0x70));
-
 					if (ext_num == 1)
 					{
 						ser_CTRL = value & 0x7F8F;
@@ -4504,7 +4518,7 @@ namespace GBAHawk
 						{
 							ser_Bit_Count = 0;
 
-							ser_Bit_Total_Send = 36;
+							ser_Bit_Total_Send = 18 * Ext_Num_Roms;
 
 							if ((value & 3) == 0)
 							{
@@ -4523,17 +4537,14 @@ namespace GBAHawk
 								ser_Reload = 0x57;
 							}
 
+							// timing unclear
 							ser_div_cnt = 6;
 
 							ser_Internal_Clock = true;
 
 							ser_Start = true;
 
-							ser_Multi_Start = 1;
-
-							*Ext_Multi_Start = 1;
-
-							//Message_String = Message_ID + "multi start " + to_string(ser_Bit_Total) + " " + to_string(ser_Internal_Clock) + " " + to_string(ser_Reload);
+							//Message_String = to_string(ext_num) + " multi start " + to_string(ser_Bit_Total_Send) + " " + to_string(ser_Data_M) + " " + to_string(ser_Reload);
 
 							//MessageCallback(Message_String.length());
 						}
@@ -4541,17 +4552,31 @@ namespace GBAHawk
 						if ((value & 0x80) != 0x80)
 						{
 							ser_Start = false;
-							ser_Multi_Start = 0;
-							*Ext_Multi_Start = 0;
+							ser_div_cnt = ser_Reload = -1;
 						}
 					}
 					else
 					{
+						// wait for things to happen externally
 						ser_CTRL = value & 0x7F0F;
 
-						if ((value & 0x80) == 0x80) { ser_Multi_Start = 1; }
-						
-						if ((value & 0x80) != 0x80) { ser_Start = false; ser_Multi_Start = 0; }
+						ser_Start = true;
+
+						ser_div_cnt = ser_Reload = -1;
+
+						// only reset bit count if changing mode
+						if ((mode_old != ser_Ctrl_Mode_State) || (ser_Bit_Count == ser_Bit_Total_Send))
+						{
+							ser_Bit_Count = 0;
+						}
+
+						ser_Bit_Total_Send = 18 * Ext_Num_Roms;
+
+						ser_Internal_Clock = false;
+
+						//Message_String = to_string(ext_num) + " multi receive " + to_string(ser_Bit_Total_Send) + " " + to_string(ser_Data_M) + " " + to_string(ser_Reload);
+
+						//MessageCallback(Message_String.length());
 					}
 				}
 				else
@@ -4563,7 +4588,7 @@ namespace GBAHawk
 
 					ser_SO_Inactive = (value >> 3) & 1;
 
-					// actiavte the port
+					// activate the port
 					if (!ser_Start && ((value & 0x80) == 0x80))
 					{					
 						ser_Bit_Count = 0;
@@ -4572,13 +4597,19 @@ namespace GBAHawk
 
 						ser_Reload = (uint8_t)((value & 0x2) == 0x2 ? 0x8 : 0x40);
 
-						ser_div_cnt = 6;
+						ser_div_cnt = 6 + ser_Reload;
 
 						ser_Internal_Clock = (value & 0x1) == 0x1;
 
+						if (!ser_Internal_Clock)
+						{
+							ser_div_cnt = -1;
+							ser_Reload = -1;
+						}
+
 						ser_Start = true;
 
-						//Message_String = Message_ID + "normal start " + to_string(ser_Bit_Total) + " " + to_string(ser_Internal_Clock) + " " + to_string(ser_Reload);
+						//Message_String = to_string(ext_num) + " normal start " + to_string(ser_Bit_Total) + " " + to_string(ser_Internal_Clock) + " " + to_string(ser_Data_1) + " " + to_string(ser_Data_0);
 
 						//MessageCallback(Message_String.length());
 					}
@@ -4665,9 +4696,16 @@ namespace GBAHawk
 				else if (ser_Ctrl_Mode_State == 2)
 				{
 					// multiplayer
-					ser_SO = (value & 8) >> 3;
+					if (ext_num == 1)
+					{
+						ser_SO = (value & 8) >> 3;
+					}
+					else
+					{
+						ser_SO = 1;
+					}
 
-					// SI = 0 for master (how is it decided?)
+					// SI = 0 for master
 					if (ext_num == 1)
 					{
 						ser_SI = 0;
@@ -4680,7 +4718,8 @@ namespace GBAHawk
 					// SD is forced 1
 					ser_SD = 1;
 
-					if (ser_Start)
+					// player 1 controls the SC bit
+					if (ser_Start && (ext_num == 1) && (ser_Reload != -1))
 					{
 						ser_SC = 0;
 					}
@@ -4688,7 +4727,6 @@ namespace GBAHawk
 					{
 						ser_SC = 1;
 					}
-
 				}
 				else
 				{
@@ -4740,14 +4778,19 @@ namespace GBAHawk
 					// multiplayer
 					// in this mode, the state of the SD pin is AND with all other consoles
 					// thus multiplayer mode is only recognized if all consoles are in that mode
-					// also, SI is externally controlled, so not set to Ext_SO
-
-					return ser_Mode | (ser_SO << 3) | (ser_SI << 2) | ((ser_SD & *Ext_SD) << 1) | ser_SC;
+					// also, SI is externally controlled
+					if (ext_num == 1)
+					{
+						return ser_Mode | (ser_SO << 3) | (ser_SI << 2) | (ser_Pin_SD_OR_All() << 1) | ser_SC;
+					}
+					else
+					{
+						return ser_Mode | (ser_SO << 3) | (ser_SI << 2) | (ser_Pin_SD_OR_All() << 1) | *Ext_Multi_SC;
+					}
 				}
 				else
 				{
 					// normal
-
 					if (ser_Internal_Clock)
 					{
 						return ser_Mode | (ser_SO << 3) | (*Ext_SI << 2) | (ser_SD << 1) | ser_SC;
@@ -4785,11 +4828,19 @@ namespace GBAHawk
 					// multiplayer
 					if (ext_num  == 1)
 					{
-						return (ser_CTRL & 0xFF83) | (ser_Multi_ID << 4) | ((ser_SD & *Ext_SD) << 3) | (ser_SI << 2);
+						return (ser_CTRL & 0xFF83) | (ser_Multi_ID << 4) | (ser_Pin_SD_OR_All() << 3) | (ser_SI << 2);
 					}
 					else
 					{
-						return (ser_CTRL & 0xFF03) | (ser_Multi_Start << 7) | (ser_Multi_ID << 4) | ((ser_SD & *Ext_SD) << 3) | (ser_SI << 2);
+						// busy bit is opposite of SC
+						if (*Ext_Multi_SC == 1)
+						{
+							return (ser_CTRL & 0xFF03) | (0 << 7) | (ser_Multi_ID << 4) | (ser_Pin_SD_OR_All() << 3) | (ser_SI << 2);
+						}
+						else
+						{
+							return (ser_CTRL & 0xFF03) | (1 << 7) | (ser_Multi_ID << 4) | (ser_Pin_SD_OR_All() << 3) | (ser_SI << 2);
+						}
 					}
 				}
 				else
@@ -4800,6 +4851,10 @@ namespace GBAHawk
 			}
 		}
 
+		uint8_t ser_Pin_SD_OR_All()
+		{
+			return *Ext_Multi_SD_1 | *Ext_Multi_SD_2 | *Ext_Multi_SD_3 | *Ext_Multi_SD_4;
+		}
 
 		void ser_JoyCnt_Update(uint16_t value)
 		{
@@ -4839,7 +4894,7 @@ namespace GBAHawk
 
 			ser_UART_Is_Empty = 1;
 			ser_Multi_ID = 0;
-			ser_Multi_Start = 0;
+			ser_Multi_Current_Player = 0;
 
 			ser_GBP_Next_Start_Time = 0;
 
@@ -4867,7 +4922,7 @@ namespace GBAHawk
 			saver = byte_saver(ser_SO_Inactive, saver);
 			saver = byte_saver(ser_UART_Is_Empty, saver);
 			saver = byte_saver(ser_Multi_ID, saver);
-			saver = byte_saver(ser_Multi_Start, saver);
+			saver = byte_saver(ser_Multi_Current_Player, saver);
 
 			saver = short_saver(ser_Data_0, saver);
 			saver = short_saver(ser_Data_1, saver);
@@ -4912,7 +4967,7 @@ namespace GBAHawk
 			loader = byte_loader(&ser_SO_Inactive, loader);
 			loader = byte_loader(&ser_UART_Is_Empty, loader);
 			loader = byte_loader(&ser_Multi_ID, loader);
-			loader = byte_loader(&ser_Multi_Start, loader);
+			loader = byte_loader(&ser_Multi_Current_Player, loader);
 
 			loader = short_loader(&ser_Data_0, loader);
 			loader = short_loader(&ser_Data_1, loader);

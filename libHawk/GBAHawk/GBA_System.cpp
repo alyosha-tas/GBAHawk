@@ -1464,66 +1464,192 @@ namespace GBAHawk
 		#pragma endregion
 
 		#pragma region Serial Port
-		ser_div_cnt -= 1;
-
 		if (ser_Start)
 		{
-			if (ser_Internal_Clock)
+			if (ser_div_cnt != -1)
 			{
-				// transfer 1 bit
-				if (ser_div_cnt == 0)
+				ser_div_cnt -= 1;
+			}
+			
+			ser_Ext_Tick = false;
+
+			if (ser_div_cnt == 3)
+			{
+				// TODO: update SC, not sure of timing
+				ser_Ext_Tick = true;
+			}
+			else if (ser_div_cnt == 2)
+			{
+				// set up transfer data
+				if (ser_Mode_State == 3)
 				{
-					ser_Bit_Count += 1;
-
-					ser_div_cnt = ser_Reload;
-
-					if (ser_Bit_Count == (ser_Bit_Total_Send + 1))
+					// joy bus
+				}
+				else if (ser_Mode_State == 2)
+				{
+					// general purpose
+				}
+				else
+				{
+					if (ser_Ctrl_Mode_State == 3)
 					{
-						// reset start bit
-						ser_Start = false;
-						ser_CTRL &= 0xFF7F;
-						ser_Multi_Start = 0;
-						*Ext_Multi_Start = 0;
-						ser_Ext_Tick = true;
-
-						//Message_String = Message_ID + "complete " + to_string(ser_Mode_State) + " " + to_string(ser_Ctrl_Mode_State) + " " + to_string(CycleCount);
-
-						//MessageCallback(Message_String.length());
-
-						if (ext_num == 0)
+						// uart
+					}
+					else if (ser_Ctrl_Mode_State == 2)
+					{
+						// multiplayer
+						if (ext_num == 1)
 						{
-							if (ser_Mode_State < 2)
+							// player one controls most of the process
+							if (ser_Bit_Count == 17)
 							{
-								if (ser_Ctrl_Mode_State < 2)
-								{
-
-									if (ser_Bit_Total == 32)
-									{
-										ser_Data_0 = 0xFFFF;
-										ser_Data_1 = 0xFFFF;
-									}
-									else
-									{
-										ser_Data_M &= 0xFF00;
-										ser_Data_M |= 0xFF;
-									}
-								}
+								*Ext_Multi_SO = 0;
 							}
 						}
+						else
+						{						
+							// set ID bits if appropriate number of bits sent
+							if (ser_Bit_Count == 17 * (ext_num - 1))
+							{
+								ser_Multi_ID = (ext_num - 1);
+							}
 
-						//Message_String = "Complete";
-
-						//MessageCallback(Message_String.length());
-
-						// trigger interrupt if needed
-						if ((ser_CTRL & 0x4000) == 0x4000)
+							if (ser_Bit_Count == 17 * ext_num)
+							{
+								// set next console SO to low
+							}
+						}
+					}
+					else
+					{
+						// normal
+						if (ser_Bit_Total_Send == 32)
 						{
-							Trigger_IRQ(7);
+							ser_SO = ((ser_Data_1 & 0x8000) >> 15);
+						}
+						else
+						{
+							ser_SO = ((ser_Data_M & 0x80) >> 7);
 						}
 					}
 				}
 			}
-			else if (GBP_Mode_Enabled)
+			else if (ser_div_cnt == 1)
+			{
+				// transfer 1 bit
+				if (ser_Mode_State == 3)
+				{
+					// joy bus
+				}
+				else if (ser_Mode_State == 2)
+				{
+					// general purpose
+				}
+				else
+				{
+					if (ser_Ctrl_Mode_State == 3)
+					{
+						// uart
+					}
+					else if (ser_Ctrl_Mode_State == 2)
+					{
+						// multiplayer
+
+					}
+					else
+					{
+						// normal
+						if (ser_Bit_Total_Send == 32)
+						{
+							uint8_t temp_byte_32 = ((ser_Data_0 & 0x8000) >> 15);
+							ser_Data_1 <<= 1;
+							ser_Data_1 |= temp_byte_32;
+
+							ser_Data_0 <<= 1;
+							ser_Data_0 |= (*Ext_SI & 1);
+						}
+						else
+						{
+							uint8_t temp_byte_M = ((ser_Data_M & 0x7F) << 1);
+
+							temp_byte_M |= (*Ext_SI & 1);
+
+							ser_Data_M &= 0xFF00;
+							ser_Data_M |= temp_byte_M;
+						}
+					}
+				}
+			}
+			else if (ser_div_cnt == 0)
+			{
+				ser_Bit_Count += 1;
+
+				ser_div_cnt = ser_Reload;
+				
+				if (ser_Bit_Count == ser_Bit_Total_Send)
+				{
+					// reset start bit
+					ser_CTRL &= 0xFF7F;
+
+					// trigger interrupt if needed
+					if ((ser_CTRL & 0x4000) == 0x4000)
+					{
+						Trigger_IRQ(7);
+					}
+
+					// set inactive state pins
+					if (ser_Mode_State == 3)
+					{
+						// joy bus
+					}
+					else if (ser_Mode_State == 2)
+					{
+						// general purpose
+					}
+					else
+					{
+						if (ser_Ctrl_Mode_State == 3)
+						{
+							// uart
+						}
+						else if (ser_Ctrl_Mode_State == 2)
+						{
+							// multiplayer
+							// for now do everything at the end
+							ser_Data_0 = *Ext_Multi_M_Reg_0;
+							ser_Data_1 = *Ext_Multi_M_Reg_1;
+							ser_Data_2 = *Ext_Multi_M_Reg_2;
+							ser_Data_3 = *Ext_Multi_M_Reg_3;
+
+							ser_SO = 1;
+							
+							if (ext_num == 1) { ser_SC = 1; }
+
+							// NOTE: ser_start is NOT reset at the end of a transfer for slave consoles, they can keep receiving data
+							if (ext_num == 1)
+							{
+								ser_Start = false;
+							}
+							else
+							{
+								ser_Bit_Count = 0;
+							}
+						}
+						else
+						{
+							// normal
+							ser_SO = ser_SO_Inactive;
+							ser_Start = false;
+						}
+					}
+
+					//Message_String = Message_ID + " complete " + to_string(ser_Mode_State) + " " + to_string(ser_Ctrl_Mode_State) + " " + to_string(CycleCount);
+
+					//MessageCallback(Message_String.length());
+				}
+			}
+
+			if (GBP_Mode_Enabled)
 			{
 				// GBP rumble feature
 				if (CycleCount >= ser_GBP_Next_Start_Time)
@@ -1534,7 +1660,7 @@ namespace GBAHawk
 					{
 						ser_Bit_Count += 1;
 
-						if (ser_Bit_Count == ser_Bit_Total)
+						if (ser_Bit_Count == ser_Bit_Total_Send)
 						{
 							// reset start bit
 							ser_Start = false;

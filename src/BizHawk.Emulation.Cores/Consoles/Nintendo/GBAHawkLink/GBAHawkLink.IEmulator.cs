@@ -22,7 +22,7 @@ namespace BizHawk.Emulation.Cores.Nintendo.GBALink
 		ushort[] f_accxs = new ushort[4];
 		ushort[] f_accys = new ushort[4];
 
-		bool[] get_console_audios = new bool[4];
+		int[] get_console_audios = new int[4];
 
 		public bool FrameAdvance(IController controller, bool render, bool rendersound)
 		{
@@ -429,10 +429,10 @@ namespace BizHawk.Emulation.Cores.Nintendo.GBALink
 			nsamp = 0;
 			samples = Array.Empty<short>();
 
-			get_console_audios[0] = Settings.A_AudioSet;
-			get_console_audios[1] = Settings.B_AudioSet;
-			get_console_audios[2] = Settings.C_AudioSet;
-			get_console_audios[3] = Settings.D_AudioSet;
+			get_console_audios[0] = Settings.A_AudioSet ? 1: 0;
+			get_console_audios[1] = Settings.B_AudioSet ? 1 : 0;
+			get_console_audios[2] = Settings.C_AudioSet ? 1 : 0;
+			get_console_audios[3] = Settings.D_AudioSet ? 1 : 0;
 
 			uint f_clock = LibGBAHawkLink.GBALink_get_audio(GBA_Pntr, Aud_L_0, ref num_samp_L_0, Aud_R_0, ref num_samp_R_0,
 																	   Aud_L_1, ref num_samp_L_1, Aud_R_1, ref num_samp_R_1, get_console_audios);
@@ -441,7 +441,7 @@ namespace BizHawk.Emulation.Cores.Nintendo.GBALink
 
 			for (int i = 0; i < 4; i++)
 			{
-				if (get_console_audios[i]) { counts++; }
+				if (get_console_audios[i] == 1) { counts++; }
 			}
 
 			if (counts == 0)
