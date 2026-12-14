@@ -2444,20 +2444,22 @@ namespace GBAHawk
 					{
 						cpu_Instr_0 = Read_Memory_16(cpu_Regs[15]);
 						cpu_Regs[15] += 2;
+
+						cpu_Instr_2 = cpu_Instr_1;
+						cpu_Instr_1 = cpu_Instr_0;
+
+						if (cpu_IRQ_Input_Use && !cpu_FlagIget()) { cpu_Instr_Type = cpu_Prefetch_IRQ; }
+						else { cpu_Decode_TMB(); }
 					}
 					else
 					{
 						cpu_Instr_0 = Read_Memory_32(cpu_Regs[15]);
 						cpu_Regs[15] += 4;
-					}
 
-					cpu_Instr_2 = cpu_Instr_1;
-					cpu_Instr_1 = cpu_Instr_0;
+						cpu_Instr_2 = cpu_Instr_1;
+						cpu_Instr_1 = cpu_Instr_0;
 
-					if (cpu_IRQ_Input_Use && !cpu_FlagIget()) { cpu_Instr_Type = cpu_Prefetch_IRQ; }
-					else
-					{
-						if (cpu_Thumb_Mode) { cpu_Decode_TMB(); }
+						if (cpu_IRQ_Input_Use && !cpu_FlagIget()) { cpu_Instr_Type = cpu_Prefetch_IRQ; }
 						else { cpu_Decode_ARM(); }
 					}
 
@@ -3583,14 +3585,8 @@ namespace GBAHawk
 				// This code path is the exception pretech cycle for SWI and undefined instructions
 				if (cpu_Fetch_Cnt == 0)
 				{
-					if (cpu_Thumb_Mode)
-					{
-						cpu_Fetch_Wait = Wait_State_Access_16_Instr(cpu_Regs[15], cpu_Seq_Access);
-					}
-					else
-					{
-						cpu_Fetch_Wait = Wait_State_Access_32_Instr(cpu_Regs[15], cpu_Seq_Access);
-					}
+					if (cpu_Thumb_Mode) { cpu_Fetch_Wait = Wait_State_Access_16_Instr(cpu_Regs[15], cpu_Seq_Access); }
+					else { cpu_Fetch_Wait = Wait_State_Access_32_Instr(cpu_Regs[15], cpu_Seq_Access); }
 
 					cpu_IRQ_Input_Use = cpu_IRQ_Input;
 				}
@@ -3599,14 +3595,8 @@ namespace GBAHawk
 
 				if (cpu_Fetch_Cnt == cpu_Fetch_Wait)
 				{
-					if (cpu_Thumb_Mode)
-					{
-						cpu_Instr_0 = Read_Memory_16(cpu_Regs[15]);
-					}
-					else
-					{
-						cpu_Instr_0 = Read_Memory_32(cpu_Regs[15]);
-					}
+					if (cpu_Thumb_Mode) { cpu_Instr_0 = Read_Memory_16(cpu_Regs[15]); }
+					else { cpu_Instr_0 = Read_Memory_32(cpu_Regs[15]); }
 
 					cpu_Seq_Access = false;
 
@@ -3658,28 +3648,16 @@ namespace GBAHawk
 				{
 					if (TraceCallback) TraceCallback(3); // IRQ
 
-					if (cpu_Thumb_Mode)
-					{
-						cpu_Fetch_Wait = Wait_State_Access_16_Instr(cpu_Regs[15], cpu_Seq_Access);
-					}
-					else
-					{
-						cpu_Fetch_Wait = Wait_State_Access_32_Instr(cpu_Regs[15], cpu_Seq_Access);
-					}
+					if (cpu_Thumb_Mode) { cpu_Fetch_Wait = Wait_State_Access_16_Instr(cpu_Regs[15], cpu_Seq_Access); }
+					else { cpu_Fetch_Wait = Wait_State_Access_32_Instr(cpu_Regs[15], cpu_Seq_Access); }
 				}
 
 				cpu_Fetch_Cnt += 1;
 
 				if (cpu_Fetch_Cnt == cpu_Fetch_Wait)
 				{
-					if (cpu_Thumb_Mode)
-					{
-						cpu_Instr_0 = Read_Memory_16(cpu_Regs[15]);
-					}
-					else
-					{
-						cpu_Instr_0 = Read_Memory_32(cpu_Regs[15]);
-					}
+					if (cpu_Thumb_Mode) { cpu_Instr_0 = Read_Memory_16(cpu_Regs[15]); }
+					else { cpu_Instr_0 = Read_Memory_32(cpu_Regs[15]); }
 				
 					// IRQ mode
 					cpu_Swap_Regs(0x12, true, false);
