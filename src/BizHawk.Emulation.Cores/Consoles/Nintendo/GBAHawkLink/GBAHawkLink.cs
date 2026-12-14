@@ -56,6 +56,8 @@ namespace BizHawk.Emulation.Cores.Nintendo.GBALink
 		public bool _cableconnected_AC, _cableconnected_BC, _cableconnected_AB;
 		public bool _cableconnected_UD, _cableconnected_LR, _cableconnected_X, _cableconnected_4x;
 
+		public int previous_cable_signal = 0;
+
 		public int Actual_Width, Actual_Height;
 
 		[CoreConstructor(VSystemID.Raw.GBAL)]

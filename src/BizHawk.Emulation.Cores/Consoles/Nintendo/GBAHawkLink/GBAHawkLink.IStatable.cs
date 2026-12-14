@@ -41,6 +41,8 @@ namespace BizHawk.Emulation.Cores.Nintendo.GBALink
 			ser.Sync(nameof(_cableconnected_X), ref _cableconnected_X);
 			ser.Sync(nameof(_cableconnected_4x), ref _cableconnected_4x);
 
+			ser.Sync(nameof(previous_cable_signal), ref previous_cable_signal);
+
 			if (ser.IsReader)
 			{
 				ser.Sync(nameof(GBA_core), ref GBA_core, false);

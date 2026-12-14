@@ -65,6 +65,8 @@ namespace BizHawk.Emulation.Cores.Nintendo.GBALink
 			do_Resets[2] = controller.IsPressed("P3 Power");
 			do_Resets[3] = controller.IsPressed("P4 Power");
 
+			int new_cable_signal = 0;
+
 			if (Num_ROMS == 2)
 			{
 				bool cablediscosignalNew = controller.IsPressed("Toggle Cable");
@@ -80,7 +82,11 @@ namespace BizHawk.Emulation.Cores.Nintendo.GBALink
 			}
 			else if (Num_ROMS == 3)
 			{
-				if (controller.IsPressed("Toggle Cable AC") | controller.IsPressed("Toggle Cable BC") | controller.IsPressed("Toggle Cable AB"))
+				if (controller.IsPressed("Toggle Cable AC")) { new_cable_signal = 1; }
+				if (controller.IsPressed("Toggle Cable BC")) { new_cable_signal = 2; }
+				if (controller.IsPressed("Toggle Cable AB")) { new_cable_signal = 3; }
+
+				if ((new_cable_signal != previous_cable_signal) && (new_cable_signal > 0))
 				{
 					// if any connection exists, disconnect it
 					// otherwise connect in order of precedence
@@ -111,10 +117,17 @@ namespace BizHawk.Emulation.Cores.Nintendo.GBALink
 					Console.WriteLine("BC: " + _cableconnected_BC);
 					Console.WriteLine("AB: " + _cableconnected_AB);
 				}
+
+				previous_cable_signal = new_cable_signal;
 			}
 			else
 			{
-				if (controller.IsPressed("Toggle Cable UD") | controller.IsPressed("Toggle Cable LR") | controller.IsPressed("Toggle Cable X") | controller.IsPressed("Toggle Cable 4x"))
+				if (controller.IsPressed("Toggle Cable UD")) { new_cable_signal = 1; }
+				if (controller.IsPressed("Toggle Cable LR")) { new_cable_signal = 2; }
+				if (controller.IsPressed("Toggle Cable X")) { new_cable_signal = 3; }
+				if (controller.IsPressed("Toggle Cable 4x")) { new_cable_signal = 4; }
+
+				if ((new_cable_signal != previous_cable_signal) && (new_cable_signal > 0))
 				{
 					// if any connection exists, disconnect it
 					// otherwise connect in order of precedence
@@ -151,6 +164,8 @@ namespace BizHawk.Emulation.Cores.Nintendo.GBALink
 					Console.WriteLine("X: " + _cableconnected_X);
 					Console.WriteLine("4x: " + _cableconnected_4x);
 				}
+
+				previous_cable_signal = new_cable_signal;
 			}
 
 			Is_Lag = LibGBAHawkLink.GBALink_frame_advance(GBA_Pntr, f_cntrls, f_accxs, f_accys, f_solars, do_Renders, do_Sounds, do_Resets);
