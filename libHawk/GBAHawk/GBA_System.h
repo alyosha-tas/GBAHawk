@@ -4206,7 +4206,7 @@ namespace GBAHawk
 		uint32_t ser_RECV_J, ser_TRANS_J;
 		uint32_t ser_div_cnt, ser_Reload;
 
-		uint16_t ser_Data_0, ser_Data_1, ser_Data_2, ser_Data_3, ser_Data_M;
+		uint16_t ser_Data_0, ser_Data_1, ser_Data_2, ser_Data_3, ser_Data_M, ser_Data_M_Latch;
 		uint16_t ser_CTRL, ser_CTRL_J, ser_STAT_J, ser_Mode;
 		uint16_t key_CTRL;
 
@@ -4547,6 +4547,9 @@ namespace GBAHawk
 							//Message_String = to_string(ext_num) + " multi start " + to_string(ser_Bit_Total_Send) + " " + to_string(ser_Data_M) + " " + to_string(ser_Reload);
 
 							//MessageCallback(Message_String.length());
+
+							// data for player 1 is latched at start so it cannot change mid transfer
+							ser_Data_M_Latch = ser_Data_M;
 						}
 
 						if ((value & 0x80) != 0x80)
@@ -4574,7 +4577,7 @@ namespace GBAHawk
 
 						ser_Internal_Clock = false;
 
-						//Message_String = to_string(ext_num) + " multi receive " + to_string(ser_Bit_Total_Send) + " " + to_string(ser_Data_M) + " " + to_string(ser_Reload);
+						//Message_String = to_string(ext_num) + " multi receive " + to_string(ser_Bit_Total_Send) + " " + to_string(ser_Data_M) + " " + to_string(ser_Bit_Count);
 
 						//MessageCallback(Message_String.length());
 					}
@@ -4866,7 +4869,7 @@ namespace GBAHawk
 		{
 			ser_RECV_J = ser_TRANS_J = 0;
 
-			ser_Data_0 = ser_Data_1 = ser_Data_2 = ser_Data_3 = ser_Data_M = 0;
+			ser_Data_0 = ser_Data_1 = ser_Data_2 = ser_Data_3 = ser_Data_M = ser_Data_M_Latch = 0;
 
 			ser_CTRL = 0;
 
@@ -4929,6 +4932,7 @@ namespace GBAHawk
 			saver = short_saver(ser_Data_2, saver);
 			saver = short_saver(ser_Data_3, saver);
 			saver = short_saver(ser_Data_M, saver);
+			saver = short_saver(ser_Data_M_Latch, saver);
 			saver = short_saver(ser_CTRL, saver);
 			saver = short_saver(ser_CTRL_J, saver);
 			saver = short_saver(ser_STAT_J, saver);
@@ -4974,6 +4978,7 @@ namespace GBAHawk
 			loader = short_loader(&ser_Data_2, loader);
 			loader = short_loader(&ser_Data_3, loader);
 			loader = short_loader(&ser_Data_M, loader);
+			loader = short_loader(&ser_Data_M_Latch, loader);
 			loader = short_loader(&ser_CTRL, loader);
 			loader = short_loader(&ser_CTRL_J, loader);
 			loader = short_loader(&ser_STAT_J, loader);

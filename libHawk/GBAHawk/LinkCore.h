@@ -285,6 +285,13 @@ namespace GBAHawk
 				if (GBAL[LP2].GBA.ser_Start && !GBAL[LP2].GBA.ser_Internal_Clock)
 				{
 					GBAL[LP2].GBA.ser_div_cnt = 3;
+
+					// transfer ends when player 1 is on the last bit, if we got misaligned still signal transfer end here
+					// use SD to indicate multiplayer mode
+					if (GBAL[LP1].GBA.ser_Bit_Count == (GBAL[LP1].GBA.ser_Bit_Total_Send - 1))
+					{
+						if (GBAL[LP2].GBA.ser_SD) { GBAL[LP2].GBA.ser_Bit_Count = GBAL[LP2].GBA.ser_Bit_Total_Send - 1; }
+					}
 				}
 
 				GBAL[LP1].GBA.ser_Ext_Tick = false;
@@ -295,6 +302,8 @@ namespace GBAHawk
 				if (GBAL[LP1].GBA.ser_Start && !GBAL[LP1].GBA.ser_Internal_Clock)
 				{
 					GBAL[LP1].GBA.ser_div_cnt = 3;
+
+					// Player 2 can never trigger the above condition as only player 1 controls the multiplayer mode
 				}
 
 				GBAL[LP2].GBA.ser_Ext_Tick = false;
@@ -308,6 +317,13 @@ namespace GBAHawk
 				if (GBAL[LP2].GBA.ser_Start && !GBAL[LP2].GBA.ser_Internal_Clock)
 				{
 					GBAL[LP2].GBA.ser_div_cnt = 3;
+
+					// transfer ends when player 1 is on the last bit, if we got misaligned still signal transfer end here
+					// use SD to indicate multiplayer mode
+					if (GBAL[LP1].GBA.ser_Bit_Count == (GBAL[LP1].GBA.ser_Bit_Total_Send - 1))
+					{
+						if (GBAL[LP2].GBA.ser_SD) { GBAL[LP2].GBA.ser_Bit_Count = GBAL[LP2].GBA.ser_Bit_Total_Send - 1; }
+					}
 				}
 
 				GBAL[LP1].GBA.ser_Ext_Tick = false;
@@ -318,6 +334,8 @@ namespace GBAHawk
 				if (GBAL[LP1].GBA.ser_Start && !GBAL[LP1].GBA.ser_Internal_Clock)
 				{
 					GBAL[LP1].GBA.ser_div_cnt = 3;
+
+					// Player 2 can never trigger the above condition as only player 1 controls the multiplayer mode
 				}
 
 				GBAL[LP2].GBA.ser_Ext_Tick = false;
@@ -328,6 +346,13 @@ namespace GBAHawk
 				if (GBAL[LP4].GBA.ser_Start && !GBAL[LP4].GBA.ser_Internal_Clock)
 				{
 					GBAL[LP4].GBA.ser_div_cnt = 3;
+
+					// transfer ends when player 1 is on the last bit, if we got misaligned still signal transfer end here
+					// use SD to indicate multiplayer mode
+					if (GBAL[LP1].GBA.ser_Bit_Count == (GBAL[LP1].GBA.ser_Bit_Total_Send - 1))
+					{
+						if (GBAL[LP2].GBA.ser_SD) { GBAL[LP2].GBA.ser_Bit_Count = GBAL[LP2].GBA.ser_Bit_Total_Send - 1; }
+					}
 				}
 
 				GBAL[LP3].GBA.ser_Ext_Tick = false;
@@ -338,6 +363,8 @@ namespace GBAHawk
 				if (GBAL[LP3].GBA.ser_Start && !GBAL[LP3].GBA.ser_Internal_Clock)
 				{
 					GBAL[LP3].GBA.ser_div_cnt = 3;
+
+					// Player 2 can never trigger the above condition as only player 1 controls the multiplayer mode
 				}
 
 				GBAL[LP4].GBA.ser_Ext_Tick = false;
@@ -351,16 +378,33 @@ namespace GBAHawk
 				if (GBAL[LP2].GBA.ser_Start && !GBAL[LP2].GBA.ser_Internal_Clock)
 				{
 					GBAL[LP2].GBA.ser_div_cnt = 3;
+
+					// transfer ends when player 1 is on the last bit, if we got misaligned still signal transfer end here
+					// use SD to indicate multiplayer mode
+					if (GBAL[LP1].GBA.ser_Bit_Count == (GBAL[LP1].GBA.ser_Bit_Total_Send - 1))					
+					{ 
+						if (GBAL[LP2].GBA.ser_SD) { GBAL[LP2].GBA.ser_Bit_Count = GBAL[LP2].GBA.ser_Bit_Total_Send - 1; }
+					}
 				}
 
 				if (GBAL[LP3].GBA.ser_Start && !GBAL[LP3].GBA.ser_Internal_Clock)
 				{
 					GBAL[LP3].GBA.ser_div_cnt = 3;
+
+					if (GBAL[LP1].GBA.ser_Bit_Count == (GBAL[LP1].GBA.ser_Bit_Total_Send - 1))
+					{
+						if (GBAL[LP3].GBA.ser_SD) { GBAL[LP3].GBA.ser_Bit_Count = GBAL[LP3].GBA.ser_Bit_Total_Send - 1; }
+					}
 				}
 
 				if (GBAL[LP4].GBA.ser_Start && !GBAL[LP4].GBA.ser_Internal_Clock)
 				{
 					GBAL[LP4].GBA.ser_div_cnt = 3;
+
+					if (GBAL[LP1].GBA.ser_Bit_Count == (GBAL[LP1].GBA.ser_Bit_Total_Send - 1))
+					{
+						if (GBAL[LP4].GBA.ser_SD) { GBAL[LP4].GBA.ser_Bit_Count = GBAL[LP4].GBA.ser_Bit_Total_Send - 1; }
+					}
 				}
 
 				GBAL[LP1].GBA.ser_Ext_Tick = false;
@@ -590,10 +634,10 @@ namespace GBAHawk
 					GBAL[i].GBA.Ext_Multi_SD_3 = &GBAL[2].GBA.ser_SD;
 					GBAL[i].GBA.Ext_Multi_SD_4 = &GBAL[3].GBA.ser_SD;
 
-					GBAL[i].GBA.Ext_Multi_M_Reg_0 = &GBAL[0].GBA.ser_Data_M;
-					GBAL[i].GBA.Ext_Multi_M_Reg_1 = &GBAL[1].GBA.ser_Data_M;
-					GBAL[i].GBA.Ext_Multi_M_Reg_2 = &GBAL[2].GBA.ser_Data_M;
-					GBAL[i].GBA.Ext_Multi_M_Reg_3 = &GBAL[3].GBA.ser_Data_M;
+					GBAL[i].GBA.Ext_Multi_M_Reg_0 = &GBAL[0].GBA.ser_Data_M_Latch;
+					GBAL[i].GBA.Ext_Multi_M_Reg_1 = &GBAL[1].GBA.ser_Data_M_Latch;
+					GBAL[i].GBA.Ext_Multi_M_Reg_2 = &GBAL[2].GBA.ser_Data_M_Latch;
+					GBAL[i].GBA.Ext_Multi_M_Reg_3 = &GBAL[3].GBA.ser_Data_M_Latch;
 				}
 			}
 		}
@@ -628,13 +672,13 @@ namespace GBAHawk
 			GBAL[l2].GBA.Ext_Multi_SO = &GBAL[l2].GBA.Ext_Disconnect_X;
 
 			// the M regs are directly linked as (for now) they are not done bit wise
-			GBAL[l1].GBA.Ext_Multi_M_Reg_0 = &GBAL[l1].GBA.ser_Data_M;
-			GBAL[l1].GBA.Ext_Multi_M_Reg_1 = &GBAL[l2].GBA.ser_Data_M;
+			GBAL[l1].GBA.Ext_Multi_M_Reg_0 = &GBAL[l1].GBA.ser_Data_M_Latch;
+			GBAL[l1].GBA.Ext_Multi_M_Reg_1 = &GBAL[l2].GBA.ser_Data_M_Latch;
 			GBAL[l1].GBA.Ext_Multi_M_Reg_2 = &GBAL[l1].GBA.Ext_Disconnect_M;
 			GBAL[l1].GBA.Ext_Multi_M_Reg_3 = &GBAL[l1].GBA.Ext_Disconnect_M;
 
-			GBAL[l2].GBA.Ext_Multi_M_Reg_0 = &GBAL[l1].GBA.ser_Data_M;
-			GBAL[l2].GBA.Ext_Multi_M_Reg_1 = &GBAL[l2].GBA.ser_Data_M;
+			GBAL[l2].GBA.Ext_Multi_M_Reg_0 = &GBAL[l1].GBA.ser_Data_M_Latch;
+			GBAL[l2].GBA.Ext_Multi_M_Reg_1 = &GBAL[l2].GBA.ser_Data_M_Latch;
 			GBAL[l2].GBA.Ext_Multi_M_Reg_2 = &GBAL[l2].GBA.Ext_Disconnect_M;
 			GBAL[l2].GBA.Ext_Multi_M_Reg_3 = &GBAL[l2].GBA.Ext_Disconnect_M;
 		}
@@ -862,10 +906,10 @@ namespace GBAHawk
 						GBAL[i].GBA.Ext_Multi_SD_3 = &GBAL[2].GBA.ser_SD;
 						GBAL[i].GBA.Ext_Multi_SD_4 = &GBAL[3].GBA.ser_SD;
 
-						GBAL[i].GBA.Ext_Multi_M_Reg_0 = &GBAL[0].GBA.ser_Data_M;
-						GBAL[i].GBA.Ext_Multi_M_Reg_1 = &GBAL[1].GBA.ser_Data_M;
-						GBAL[i].GBA.Ext_Multi_M_Reg_2 = &GBAL[2].GBA.ser_Data_M;
-						GBAL[i].GBA.Ext_Multi_M_Reg_3 = &GBAL[3].GBA.ser_Data_M;
+						GBAL[i].GBA.Ext_Multi_M_Reg_0 = &GBAL[0].GBA.ser_Data_M_Latch;
+						GBAL[i].GBA.Ext_Multi_M_Reg_1 = &GBAL[1].GBA.ser_Data_M_Latch;
+						GBAL[i].GBA.Ext_Multi_M_Reg_2 = &GBAL[2].GBA.ser_Data_M_Latch;
+						GBAL[i].GBA.Ext_Multi_M_Reg_3 = &GBAL[3].GBA.ser_Data_M_Latch;
 					}
 				}
 			}

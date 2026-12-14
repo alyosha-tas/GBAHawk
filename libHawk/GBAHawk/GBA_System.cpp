@@ -1509,12 +1509,14 @@ namespace GBAHawk
 						else
 						{						
 							// set ID bits if appropriate number of bits sent
-							if (ser_Bit_Count == 17 * (ext_num - 1))
+							// Latch the data at this time
+							if (ser_Bit_Count == (18 * (ext_num - 2) + 17))
 							{
 								ser_Multi_ID = (ext_num - 1);
+								ser_Data_M_Latch = ser_Data_M;
 							}
 
-							if (ser_Bit_Count == 17 * ext_num)
+							if (ser_Bit_Count == (18 * (ext_num - 1) + 17))
 							{
 								// set next console SO to low
 								*Ext_Multi_SO = 0;
