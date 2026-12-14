@@ -372,7 +372,7 @@ namespace BizHawk.Emulation.Cores.Nintendo.GBALink
 				domains.Add(domain);
 			}
 
-			if ((Num_ROMS > 3) && (cart_RAMS[2] != null))
+			if ((Num_ROMS > 3) && (cart_RAMS[3] != null))
 			{
 				domain = new MemoryDomainDelegate(
 					"CartRAM D",

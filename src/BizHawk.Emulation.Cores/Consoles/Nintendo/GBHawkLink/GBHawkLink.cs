@@ -36,6 +36,8 @@ namespace BizHawk.Emulation.Cores.Nintendo.GBLink
 		public bool _cableconnected_AC, _cableconnected_BC, _cableconnected_AB;
 		public bool _cableconnected_UD, _cableconnected_LR, _cableconnected_X, _cableconnected_4x;
 
+		public int previous_cable_signal = 0;
+
 		public bool[] Is_GBC = new bool[4];
 		public bool[] Is_GB_in_GBC = new bool[4];
 
