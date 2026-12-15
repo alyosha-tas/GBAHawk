@@ -111,6 +111,11 @@ namespace GBAHawk
 			Link_Reset();
 
 			// system starts disconnected
+			Disconnect_Pointers();
+		}
+
+		void Disconnect_Pointers()
+		{
 			for (int i = 0; i < Num_ROMs; i++)
 			{
 				GBAL[i].GBA.ext_num = 0;
@@ -221,7 +226,12 @@ namespace GBAHawk
 						// second of a linked pair will never be 0 (the A console)
 						if (X4_Connected)
 						{
-							Do_Linking_4x();
+							// player 1 is the only one who can control the transfer in 4 player mode, so put this here to save function calls
+							if (GBAL[0].GBA.ser_Ext_Tick)
+							{
+								Do_Linking_4x();
+								GBAL[0].GBA.ser_Ext_Tick = false;
+							}
 						}
 						else if (LP2 != 0) { Do_Linking_2x2(); }
 					}
@@ -264,7 +274,12 @@ namespace GBAHawk
 					// second of a linked pair will never be 0 (the A console)
 					if (X4_Connected)
 					{
-						Do_Linking_4x();
+						// player 1 is the only one who can control the transfer in 4 player mode, so put this here to save function calls
+						if (GBAL[0].GBA.ser_Ext_Tick)
+						{
+							Do_Linking_4x();
+							GBAL[0].GBA.ser_Ext_Tick = false;
+						}
 					}
 					else if (LP2 != 0) { Do_Linking_2x2(); }
 				}
@@ -371,45 +386,40 @@ namespace GBAHawk
 			}
 		}
 
+		// in 4 player mode players are strictly ordered, so no need for the 'LP' designators
 		void Do_Linking_4x()
-		{
-			if (GBAL[LP1].GBA.ser_Ext_Tick)
+		{		
+			if (GBAL[1].GBA.ser_Start && !GBAL[1].GBA.ser_Internal_Clock)
 			{
-				if (GBAL[LP2].GBA.ser_Start && !GBAL[LP2].GBA.ser_Internal_Clock)
+				GBAL[1].GBA.ser_div_cnt = 3;
+
+				// transfer ends when player 1 is on the last bit, if we got misaligned still signal transfer end here
+				// use SD to indicate multiplayer mode
+				if (GBAL[0].GBA.ser_Bit_Count == (GBAL[0].GBA.ser_Bit_Total_Send - 1))
 				{
-					GBAL[LP2].GBA.ser_div_cnt = 3;
-
-					// transfer ends when player 1 is on the last bit, if we got misaligned still signal transfer end here
-					// use SD to indicate multiplayer mode
-					if (GBAL[LP1].GBA.ser_Bit_Count == (GBAL[LP1].GBA.ser_Bit_Total_Send - 1))					
-					{ 
-						if (GBAL[LP2].GBA.ser_SD) { GBAL[LP2].GBA.ser_Bit_Count = GBAL[LP2].GBA.ser_Bit_Total_Send - 1; }
-					}
+					if (GBAL[1].GBA.ser_SD) { GBAL[1].GBA.ser_Bit_Count = GBAL[1].GBA.ser_Bit_Total_Send - 1; }
 				}
-
-				if (GBAL[LP3].GBA.ser_Start && !GBAL[LP3].GBA.ser_Internal_Clock)
-				{
-					GBAL[LP3].GBA.ser_div_cnt = 3;
-
-					if (GBAL[LP1].GBA.ser_Bit_Count == (GBAL[LP1].GBA.ser_Bit_Total_Send - 1))
-					{
-						if (GBAL[LP3].GBA.ser_SD) { GBAL[LP3].GBA.ser_Bit_Count = GBAL[LP3].GBA.ser_Bit_Total_Send - 1; }
-					}
-				}
-
-				if (GBAL[LP4].GBA.ser_Start && !GBAL[LP4].GBA.ser_Internal_Clock)
-				{
-					GBAL[LP4].GBA.ser_div_cnt = 3;
-
-					if (GBAL[LP1].GBA.ser_Bit_Count == (GBAL[LP1].GBA.ser_Bit_Total_Send - 1))
-					{
-						if (GBAL[LP4].GBA.ser_SD) { GBAL[LP4].GBA.ser_Bit_Count = GBAL[LP4].GBA.ser_Bit_Total_Send - 1; }
-					}
-				}
-
-				GBAL[LP1].GBA.ser_Ext_Tick = false;
 			}
 
+			if (GBAL[2].GBA.ser_Start && !GBAL[2].GBA.ser_Internal_Clock)
+			{
+				GBAL[2].GBA.ser_div_cnt = 3;
+
+				if (GBAL[0].GBA.ser_Bit_Count == (GBAL[0].GBA.ser_Bit_Total_Send - 1))
+				{
+					if (GBAL[2].GBA.ser_SD) { GBAL[2].GBA.ser_Bit_Count = GBAL[2].GBA.ser_Bit_Total_Send - 1; }
+				}
+			}
+
+			if (GBAL[3].GBA.ser_Start && !GBAL[3].GBA.ser_Internal_Clock)
+			{
+				GBAL[3].GBA.ser_div_cnt = 3;
+
+				if (GBAL[0].GBA.ser_Bit_Count == (GBAL[0].GBA.ser_Bit_Total_Send - 1))
+				{
+					if (GBAL[3].GBA.ser_SD) { GBAL[3].GBA.ser_Bit_Count = GBAL[3].GBA.ser_Bit_Total_Send - 1; }
+				}
+			}
 		}
 
 		void Change_Linking(bool link_status, uint32_t link_type)
@@ -435,26 +445,7 @@ namespace GBAHawk
 					LP2 = 0;
 					
 					// disconnect all connections
-					for (int i = 0; i < 2; i++)
-					{
-						GBAL[i].GBA.ext_num = 0;
-
-						// external pin state is pull up when disconnected
-						GBAL[i].GBA.Ext_SI = &GBAL[i].GBA.Ext_Disconnect_1;
-						GBAL[i].GBA.Ext_SO = &GBAL[i].GBA.Ext_Disconnect_1;
-						GBAL[i].GBA.Ext_SC = &GBAL[i].GBA.Ext_Disconnect_1;
-						GBAL[i].GBA.Ext_SD = &GBAL[i].GBA.Ext_Disconnect_0;
-						GBAL[i].GBA.Ext_Multi_SD_1 = &GBAL[i].GBA.ser_SD;
-						GBAL[i].GBA.Ext_Multi_SD_2 = &GBAL[i].GBA.Ext_Disconnect_1;
-						GBAL[i].GBA.Ext_Multi_SD_3 = &GBAL[i].GBA.Ext_Disconnect_1;
-						GBAL[i].GBA.Ext_Multi_SD_4 = &GBAL[i].GBA.Ext_Disconnect_1;
-						GBAL[i].GBA.Ext_Multi_SC = &GBAL[i].GBA.Ext_Disconnect_1;
-
-						GBAL[i].GBA.Ext_Multi_M_Reg_0 = &GBAL[i].GBA.Ext_Disconnect_M;
-						GBAL[i].GBA.Ext_Multi_M_Reg_1 = &GBAL[i].GBA.Ext_Disconnect_M;
-						GBAL[i].GBA.Ext_Multi_M_Reg_2 = &GBAL[i].GBA.Ext_Disconnect_M;
-						GBAL[i].GBA.Ext_Multi_M_Reg_3 = &GBAL[i].GBA.Ext_Disconnect_M;
-					}
+					Disconnect_Pointers();
 				}
 			}
 			else if (link_type == 1)
@@ -473,26 +464,8 @@ namespace GBAHawk
 				LP3 = 0;
 				LP4 = 0;
 
-				for (int i = 0; i < Num_ROMs; i++)
-				{
-					GBAL[i].GBA.ext_num = 0;
-
-					// external pin state is pull up when disconnected
-					GBAL[i].GBA.Ext_SI = &GBAL[i].GBA.Ext_Disconnect_1;
-					GBAL[i].GBA.Ext_SO = &GBAL[i].GBA.Ext_Disconnect_1;
-					GBAL[i].GBA.Ext_SC = &GBAL[i].GBA.Ext_Disconnect_1;
-					GBAL[i].GBA.Ext_SD = &GBAL[i].GBA.Ext_Disconnect_0;
-					GBAL[i].GBA.Ext_Multi_SD_1 = &GBAL[i].GBA.ser_SD;
-					GBAL[i].GBA.Ext_Multi_SD_2 = &GBAL[i].GBA.Ext_Disconnect_1;
-					GBAL[i].GBA.Ext_Multi_SD_3 = &GBAL[i].GBA.Ext_Disconnect_1;
-					GBAL[i].GBA.Ext_Multi_SD_4 = &GBAL[i].GBA.Ext_Disconnect_1;
-					GBAL[i].GBA.Ext_Multi_SC = &GBAL[i].GBA.Ext_Disconnect_1;
-
-					GBAL[i].GBA.Ext_Multi_M_Reg_0 = &GBAL[i].GBA.Ext_Disconnect_M;
-					GBAL[i].GBA.Ext_Multi_M_Reg_1 = &GBAL[i].GBA.Ext_Disconnect_M;
-					GBAL[i].GBA.Ext_Multi_M_Reg_2 = &GBAL[i].GBA.Ext_Disconnect_M;
-					GBAL[i].GBA.Ext_Multi_M_Reg_3 = &GBAL[i].GBA.Ext_Disconnect_M;
-				}
+				// disconnect all connections
+				Disconnect_Pointers();
 			}
 			else if (link_type == 2)
 			{
@@ -788,26 +761,7 @@ namespace GBAHawk
 
 			// update pointers
 			// first assume everything is disconnected
-			for (int i = 0; i < Num_ROMs; i++)
-			{
-				GBAL[i].GBA.ext_num = 0;
-
-				// external pin state is pull up when disconnected
-				GBAL[i].GBA.Ext_SI = &GBAL[i].GBA.Ext_Disconnect_1;
-				GBAL[i].GBA.Ext_SO = &GBAL[i].GBA.Ext_Disconnect_1;
-				GBAL[i].GBA.Ext_SC = &GBAL[i].GBA.Ext_Disconnect_1;
-				GBAL[i].GBA.Ext_SD = &GBAL[i].GBA.Ext_Disconnect_0;
-				GBAL[i].GBA.Ext_Multi_SD_1 = &GBAL[i].GBA.ser_SD;
-				GBAL[i].GBA.Ext_Multi_SD_2 = &GBAL[i].GBA.Ext_Disconnect_1;
-				GBAL[i].GBA.Ext_Multi_SD_3 = &GBAL[i].GBA.Ext_Disconnect_1;
-				GBAL[i].GBA.Ext_Multi_SD_4 = &GBAL[i].GBA.Ext_Disconnect_1;
-				GBAL[i].GBA.Ext_Multi_SC = &GBAL[i].GBA.Ext_Disconnect_1;
-
-				GBAL[i].GBA.Ext_Multi_M_Reg_0 = &GBAL[i].GBA.Ext_Disconnect_M;
-				GBAL[i].GBA.Ext_Multi_M_Reg_1 = &GBAL[i].GBA.Ext_Disconnect_M;
-				GBAL[i].GBA.Ext_Multi_M_Reg_2 = &GBAL[i].GBA.Ext_Disconnect_M;
-				GBAL[i].GBA.Ext_Multi_M_Reg_3 = &GBAL[i].GBA.Ext_Disconnect_M;
-			}
+			Disconnect_Pointers();
 
 			// then add connections as appropriate
 			if (Num_ROMs < 4)
