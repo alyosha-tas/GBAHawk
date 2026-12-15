@@ -364,9 +364,9 @@ namespace GBAHawk
 
 					// transfer ends when player 1 is on the last bit, if we got misaligned still signal transfer end here
 					// use SD to indicate multiplayer mode
-					if (GBAL[LP1].GBA.ser_Bit_Count == (GBAL[LP1].GBA.ser_Bit_Total_Send - 1))
+					if (GBAL[LP3].GBA.ser_Bit_Count == (GBAL[LP3].GBA.ser_Bit_Total_Send - 1))
 					{
-						if (GBAL[LP2].GBA.ser_SD) { GBAL[LP2].GBA.ser_Bit_Count = GBAL[LP2].GBA.ser_Bit_Total_Send - 1; }
+						if (GBAL[LP4].GBA.ser_SD) { GBAL[LP4].GBA.ser_Bit_Count = GBAL[LP4].GBA.ser_Bit_Total_Send - 1; }
 					}
 				}
 
