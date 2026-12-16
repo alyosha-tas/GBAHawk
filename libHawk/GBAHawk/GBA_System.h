@@ -4304,7 +4304,6 @@ namespace GBAHawk
 				case 0x158: ret = ser_STAT_J; break;
 				case 0x15A: ret = 0; break;
 
-
 				default: ret = (uint16_t)(cpu_Last_Bus_Value & 0xFFFF); Update_Bus = false; break; // open bus
 			}
 
@@ -4784,11 +4783,11 @@ namespace GBAHawk
 					// also, SI is externally controlled
 					if (ext_num == 1)
 					{
-						return ser_Mode | (ser_SO << 3) | (ser_SI << 2) | (ser_Pin_SD_OR_All() << 1) | ser_SC;
+						return ser_Mode | (ser_SO << 3) | (ser_SI << 2) | (ser_Pin_SD_AND_All() << 1) | ser_SC;
 					}
 					else
 					{
-						return ser_Mode | (ser_SO << 3) | (ser_SI << 2) | (ser_Pin_SD_OR_All() << 1) | *Ext_Multi_SC;
+						return ser_Mode | (ser_SO << 3) | (ser_SI << 2) | (ser_Pin_SD_AND_All() << 1) | *Ext_Multi_SC;
 					}
 				}
 				else
@@ -4831,18 +4830,18 @@ namespace GBAHawk
 					// multiplayer
 					if (ext_num  == 1)
 					{
-						return (ser_CTRL & 0xFF83) | (ser_Multi_ID << 4) | (ser_Pin_SD_OR_All() << 3) | (ser_SI << 2);
+						return (ser_CTRL & 0xFF83) | (ser_Multi_ID << 4) | (ser_Pin_SD_AND_All() << 3) | (ser_SI << 2);
 					}
 					else
 					{
 						// busy bit is opposite of SC
 						if (*Ext_Multi_SC == 1)
 						{
-							return (ser_CTRL & 0xFF03) | (0 << 7) | (ser_Multi_ID << 4) | (ser_Pin_SD_OR_All() << 3) | (ser_SI << 2);
+							return (ser_CTRL & 0xFF03) | (0 << 7) | (ser_Multi_ID << 4) | (ser_Pin_SD_AND_All() << 3) | (ser_SI << 2);
 						}
 						else
 						{
-							return (ser_CTRL & 0xFF03) | (1 << 7) | (ser_Multi_ID << 4) | (ser_Pin_SD_OR_All() << 3) | (ser_SI << 2);
+							return (ser_CTRL & 0xFF03) | (1 << 7) | (ser_Multi_ID << 4) | (ser_Pin_SD_AND_All() << 3) | (ser_SI << 2);
 						}
 					}
 				}
@@ -4854,9 +4853,9 @@ namespace GBAHawk
 			}
 		}
 
-		uint8_t ser_Pin_SD_OR_All()
+		uint8_t ser_Pin_SD_AND_All()
 		{
-			return *Ext_Multi_SD_1 | *Ext_Multi_SD_2 | *Ext_Multi_SD_3 | *Ext_Multi_SD_4;
+			return *Ext_Multi_SD_1 & *Ext_Multi_SD_2 & *Ext_Multi_SD_3 & *Ext_Multi_SD_4;
 		}
 
 		void ser_JoyCnt_Update(uint16_t value)
