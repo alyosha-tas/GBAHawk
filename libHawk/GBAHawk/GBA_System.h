@@ -4232,9 +4232,9 @@ namespace GBAHawk
 			switch (addr)
 			{
 				case 0x120: ret = (uint8_t)(ser_Low_Reg_Read(addr) & 0xFF); break;
-				case 0x121: ret = (uint8_t)((ser_Low_Reg_Read(addr) & 0xFF00) >> 8); break;
+				case 0x121: ret = (uint8_t)((ser_Low_Reg_Read(addr-1) & 0xFF00) >> 8); break;
 				case 0x122: ret = (uint8_t)(ser_Low_Reg_Read(addr) & 0xFF); break;
-				case 0x123: ret = (uint8_t)((ser_Low_Reg_Read(addr) & 0xFF00) >> 8); break;
+				case 0x123: ret = (uint8_t)((ser_Low_Reg_Read(addr-1) & 0xFF00) >> 8); break;
 				case 0x124: ret = (uint8_t)(ser_Data_2 & 0xFF); break;
 				case 0x125: ret = (uint8_t)((ser_Data_2 & 0xFF00) >> 8); break;
 				case 0x126: ret = (uint8_t)(ser_Data_3 & 0xFF); break;
@@ -4242,7 +4242,7 @@ namespace GBAHawk
 				case 0x128: ret = (uint8_t)(ser_Read_Ctrl() & 0xFF); break;
 				case 0x129: ret = (uint8_t)((ser_Read_Ctrl() & 0xFF00) >> 8); break;
 				case 0x12A: ret = (uint8_t)(ser_Low_Reg_Read(addr) & 0xFF); break;
-				case 0x12B: ret = (uint8_t)((ser_Low_Reg_Read(addr) & 0xFF00) >> 8); break;
+				case 0x12B: ret = (uint8_t)((ser_Low_Reg_Read(addr-1) & 0xFF00) >> 8); break;
 
 				case 0x130: ret = (uint8_t)(controller_state & 0xFF); Is_Lag = false; break;
 				case 0x131: ret = (uint8_t)((controller_state & 0xFF00) >> 8); Is_Lag = false; break;
@@ -4344,18 +4344,36 @@ namespace GBAHawk
 		{
 			switch (addr)
 			{
-				case 0x120: if ((ser_Ctrl_Mode_State < 2) && (ser_Bit_Total == 32)) { ser_Data_0 = (uint16_t)((ser_Data_0 & 0xFF00) | value); } break;
-				case 0x121: if ((ser_Ctrl_Mode_State < 2) && (ser_Bit_Total == 32)) { ser_Data_0 = (uint16_t)((ser_Data_0 & 0x00FF) | (value << 8)); } break;
-				case 0x122: if ((ser_Ctrl_Mode_State < 2) && (ser_Bit_Total == 32)) { ser_Data_1 = (uint16_t)((ser_Data_1 & 0xFF00) | value); } break;
-				case 0x123: if ((ser_Ctrl_Mode_State < 2) && (ser_Bit_Total == 32)) { ser_Data_1 = (uint16_t)((ser_Data_1 & 0x00FF) | (value << 8)); } break;
+				case 0x120: if ((ser_Mode_State < 2) && (ser_Ctrl_Mode_State < 2) && (ser_Bit_Total == 32)) { ser_Data_0 = (uint16_t)((ser_Data_0 & 0xFF00) | value); } break;
+				case 0x121: if ((ser_Mode_State < 2) && (ser_Ctrl_Mode_State < 2) && (ser_Bit_Total == 32)) { ser_Data_0 = (uint16_t)((ser_Data_0 & 0x00FF) | (value << 8)); } break;
+				case 0x122: if ((ser_Mode_State < 2) && (ser_Ctrl_Mode_State < 2) && (ser_Bit_Total == 32)) { ser_Data_1 = (uint16_t)((ser_Data_1 & 0xFF00) | value); } break;
+				case 0x123: if ((ser_Mode_State < 2) && (ser_Ctrl_Mode_State < 2) && (ser_Bit_Total == 32)) { ser_Data_1 = (uint16_t)((ser_Data_1 & 0x00FF) | (value << 8)); } break;
 				//case 0x124: ser_Data_2 = (uint16_t)((ser_Data_2 & 0xFF00) | value); break;
 				//case 0x125: ser_Data_2 = (uint16_t)((ser_Data_2 & 0x00FF) | (value << 8)); break;
 				//case 0x126: ser_Data_3 = (uint16_t)((ser_Data_3 & 0xFF00) | value); break;
 				//case 0x127: ser_Data_3 = (uint16_t)((ser_Data_3 & 0x00FF) | (value << 8)); break;
 				case 0x128: ser_CTRL_Update((uint16_t)((ser_CTRL & 0xFF00) | value)); break;
 				case 0x129: ser_CTRL_Update((uint16_t)((ser_CTRL & 0x00FF) | (value << 8))); break;
-				case 0x12A: ser_Data_M = (uint16_t)((ser_Data_M & 0xFF00) | value); break;
-				case 0x12B: ser_Data_M = (uint16_t)((ser_Data_M & 0x00FF) | (value << 8)); break;
+				case 0x12A:
+					if (ser_Mode_State < 2)
+					{
+						if (ser_Ctrl_Mode_State == 3)
+						{
+							if ((ser_CTRL & 0x100) == 0x100) { ser_Data_M_UART = (uint16_t)((ser_Data_M & 0xFF00) | value); }
+						}
+						else { ser_Data_M = (uint16_t)((ser_Data_M & 0xFF00) | value); }
+					}
+					break;
+				case 0x12B:
+					if (ser_Mode_State < 2)
+					{
+						if (ser_Ctrl_Mode_State == 3)
+						{
+							if ((ser_CTRL & 0x100) == 0x100) { ser_Data_M_UART = (uint16_t)((ser_Data_M & 0x00FF) | (value << 8)); }
+						}
+						else { ser_Data_M = (uint16_t)((ser_Data_M & 0x00FF) | (value << 8)); }
+					}
+					break;
 
 				case 0x130: // no effect
 				case 0x131: // no effect
@@ -4386,12 +4404,21 @@ namespace GBAHawk
 		{
 			switch (addr)
 			{
-				case 0x120: if ((ser_Ctrl_Mode_State < 2) && (ser_Bit_Total == 32)) { ser_Data_0 = value; } break;
-				case 0x122: if ((ser_Ctrl_Mode_State < 2) && (ser_Bit_Total == 32)) { ser_Data_1 = value; } break;
+				case 0x120: if ((ser_Mode_State < 2) && (ser_Ctrl_Mode_State < 2) && (ser_Bit_Total == 32)) { ser_Data_0 = value; } break;
+				case 0x122: if ((ser_Mode_State < 2) && (ser_Ctrl_Mode_State < 2) && (ser_Bit_Total == 32)) { ser_Data_1 = value; } break;
 				//case 0x124: ser_Data_2 = value; break;
 				//case 0x126: ser_Data_3 = value; break;
 				case 0x128: ser_CTRL_Update(value); break;
-				case 0x12A: ser_Data_M = value; break;
+				case 0x12A:
+					if (ser_Mode_State < 2)
+					{
+						if (ser_Ctrl_Mode_State == 3)
+						{
+							if ((ser_CTRL & 0x100) == 0x100) { ser_Data_M_UART = value; }
+						}
+						else { ser_Data_M = value; }
+					}
+					break;
 
 				case 0x130: // no effect
 				case 0x132: key_CTRL = value; do_controller_check(true); do_controller_check_glitch(); break;
@@ -4413,7 +4440,7 @@ namespace GBAHawk
 			switch (addr)
 			{
 				case 0x120:
-					if ((ser_Ctrl_Mode_State < 2) && (ser_Bit_Total == 32))
+					if ((ser_Mode_State < 2) && (ser_Ctrl_Mode_State < 2) && (ser_Bit_Total == 32))
 					{
 						ser_Data_0 = (uint16_t)(value & 0xFFFF);
 						ser_Data_1 = (uint16_t)((value >> 16) & 0xFFFF);
@@ -4422,7 +4449,14 @@ namespace GBAHawk
 				//case 0x124: ser_Data_2 = (uint16_t)(value & 0xFFFF);
 				//	ser_Data_3 = (uint16_t)((value >> 16) & 0xFFFF); break;
 				case 0x128: ser_CTRL_Update((uint16_t)(value & 0xFFFF));
-					ser_Data_M = (uint16_t)((value >> 16) & 0xFFFF);
+					if (ser_Mode_State < 2)
+					{
+						if (ser_Ctrl_Mode_State == 3)
+						{
+							if ((ser_CTRL & 0x100) == 0x100) { ser_Data_M_UART = (uint16_t)((value >> 16) & 0xFFFF); }
+						}
+						else { ser_Data_M = (uint16_t)((value >> 16) & 0xFFFF); }						
+					}
 					break;
 
 				case 0x130: key_CTRL = (uint16_t)((value >> 16) & 0xFFFF); do_controller_check(true); do_controller_check_glitch(); break;
@@ -4671,12 +4705,14 @@ namespace GBAHawk
 
 			ser_CTRL_Update(ser_CTRL);
 
+			// low regs get held at zero in joybus mode apparently
+			if (ser_Mode_State == 3)
+			{
+				ser_Data_0 = ser_Data_1 = ser_Data_2 = ser_Data_3 = 0;
+			}
+
 			// update serial port bits
 			ser_Update_Pins(value);
-
-			//Message_String = Message_ID + "mode upd " + to_string(ser_SI) + " " + to_string(ser_Mode_State) + " " + to_string(ser_Ctrl_Mode_State) ;
-
-			//MessageCallback(Message_String.length());
 		}
 
 		void ser_Update_Pins(uint8_t value)
