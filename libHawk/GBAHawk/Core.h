@@ -223,9 +223,9 @@ namespace GBAHawk
 			GBA.Ext_SC = &GBA.Ext_Disconnect_1;
 			GBA.Ext_SD = &GBA.Ext_Disconnect_0;
 			GBA.Ext_Multi_SD_1 = &GBA.ser_SD;
-			GBA.Ext_Multi_SD_2 = &GBA.Ext_Disconnect_1;
-			GBA.Ext_Multi_SD_3 = &GBA.Ext_Disconnect_1;
-			GBA.Ext_Multi_SD_4 = &GBA.Ext_Disconnect_1;
+			GBA.Ext_Multi_SD_2 = &GBA.Ext_Disconnect_0;
+			GBA.Ext_Multi_SD_3 = &GBA.Ext_Disconnect_0;
+			GBA.Ext_Multi_SD_4 = &GBA.Ext_Disconnect_0;
 			GBA.Ext_Multi_SC = &GBA.Ext_Disconnect_1;
 			GBA.Ext_Multi_SO = &GBA.Ext_Disconnect_X;
 

@@ -126,9 +126,9 @@ namespace GBAHawk
 				GBAL[i].GBA.Ext_SC = &GBAL[i].GBA.Ext_Disconnect_1;
 				GBAL[i].GBA.Ext_SD = &GBAL[i].GBA.Ext_Disconnect_0;
 				GBAL[i].GBA.Ext_Multi_SD_1 = &GBAL[i].GBA.ser_SD;
-				GBAL[i].GBA.Ext_Multi_SD_2 = &GBAL[i].GBA.Ext_Disconnect_1;
-				GBAL[i].GBA.Ext_Multi_SD_3 = &GBAL[i].GBA.Ext_Disconnect_1;
-				GBAL[i].GBA.Ext_Multi_SD_4 = &GBAL[i].GBA.Ext_Disconnect_1;
+				GBAL[i].GBA.Ext_Multi_SD_2 = &GBAL[i].GBA.Ext_Disconnect_0;
+				GBAL[i].GBA.Ext_Multi_SD_3 = &GBAL[i].GBA.Ext_Disconnect_0;
+				GBAL[i].GBA.Ext_Multi_SD_4 = &GBAL[i].GBA.Ext_Disconnect_0;
 				GBAL[i].GBA.Ext_Multi_SC = &GBAL[i].GBA.Ext_Disconnect_1;
 
 				GBAL[i].GBA.Ext_Multi_M_Reg_0 = &GBAL[i].GBA.Ext_Disconnect_M;

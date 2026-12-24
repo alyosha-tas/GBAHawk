@@ -25,7 +25,7 @@ using namespace std;
 *
 *	Fix details of ppu open bus implementation
 *
-*	Redo SIO implementation
+*	Figure out joybus if it is ever used (regs don't seem activatd until unit is turned on?)
 * 
 *	Fix FIFO DMA shutdown bug
 * 
@@ -4207,6 +4207,9 @@ namespace GBAHawk
 		uint32_t ser_div_cnt, ser_Reload;
 
 		uint16_t ser_Data_0, ser_Data_1, ser_Data_2, ser_Data_3, ser_Data_M, ser_Data_M_Latch;
+		// some data regs seem to be swapped out in UART / GP / Joybus
+		uint16_t ser_Data_M_UART, ser_Data_M_Latch_UART;
+
 		uint16_t ser_CTRL, ser_CTRL_J, ser_STAT_J, ser_Mode;
 		uint16_t key_CTRL;
 
@@ -4228,18 +4231,18 @@ namespace GBAHawk
 
 			switch (addr)
 			{
-				case 0x120: ret = (uint8_t)(ser_Data_0 & 0xFF); break;
-				case 0x121: ret = (uint8_t)((ser_Data_0 & 0xFF00) >> 8); break;
-				case 0x122: ret = (uint8_t)(ser_Data_1 & 0xFF); break;
-				case 0x123: ret = (uint8_t)((ser_Data_1 & 0xFF00) >> 8); break;
+				case 0x120: ret = (uint8_t)(ser_Low_Reg_Read(addr) & 0xFF); break;
+				case 0x121: ret = (uint8_t)((ser_Low_Reg_Read(addr) & 0xFF00) >> 8); break;
+				case 0x122: ret = (uint8_t)(ser_Low_Reg_Read(addr) & 0xFF); break;
+				case 0x123: ret = (uint8_t)((ser_Low_Reg_Read(addr) & 0xFF00) >> 8); break;
 				case 0x124: ret = (uint8_t)(ser_Data_2 & 0xFF); break;
 				case 0x125: ret = (uint8_t)((ser_Data_2 & 0xFF00) >> 8); break;
 				case 0x126: ret = (uint8_t)(ser_Data_3 & 0xFF); break;
 				case 0x127: ret = (uint8_t)((ser_Data_3 & 0xFF00) >> 8); break;
 				case 0x128: ret = (uint8_t)(ser_Read_Ctrl() & 0xFF); break;
 				case 0x129: ret = (uint8_t)((ser_Read_Ctrl() & 0xFF00) >> 8); break;
-				case 0x12A: ret = (uint8_t)(ser_Data_M & 0xFF); break;
-				case 0x12B: ret = (uint8_t)((ser_Data_M & 0xFF00) >> 8); break;
+				case 0x12A: ret = (uint8_t)(ser_Low_Reg_Read(addr) & 0xFF); break;
+				case 0x12B: ret = (uint8_t)((ser_Low_Reg_Read(addr) & 0xFF00) >> 8); break;
 
 				case 0x130: ret = (uint8_t)(controller_state & 0xFF); Is_Lag = false; break;
 				case 0x131: ret = (uint8_t)((controller_state & 0xFF00) >> 8); Is_Lag = false; break;
@@ -4281,12 +4284,12 @@ namespace GBAHawk
 
 			switch (addr)
 			{
-				case 0x120: ret = ser_Data_0; break;
-				case 0x122: ret = ser_Data_1; break;
+				case 0x120: ret = ser_Low_Reg_Read(addr); break;
+				case 0x122: ret = ser_Low_Reg_Read(addr); break;
 				case 0x124: ret = ser_Data_2; break;
 				case 0x126: ret = ser_Data_3; break;
 				case 0x128: ret = ser_Read_Ctrl(); break;
-				case 0x12A: ret = ser_Data_M; break;
+				case 0x12A: ret = ser_Low_Reg_Read(addr); break;
 
 				case 0x130: ret = controller_state; Is_Lag = false; break;
 				case 0x132: ret = key_CTRL; break;
@@ -4316,9 +4319,9 @@ namespace GBAHawk
 
 			switch (addr)
 			{
-				case 0x120: ret = (uint32_t)((ser_Data_1 << 16) | ser_Data_0); break;
+				case 0x120: ret = (uint32_t)((ser_Low_Reg_Read(addr+2) << 16) | ser_Low_Reg_Read(addr)); break;
 				case 0x124: ret = (uint32_t)((ser_Data_3 << 16) | ser_Data_2); break;
-				case 0x128: ret = (uint32_t)((ser_Data_M << 16) | ser_Read_Ctrl()); break;
+				case 0x128: ret = (uint32_t)((ser_Low_Reg_Read(addr+2) << 16) | ser_Read_Ctrl()); break;
 
 				case 0x130: ret = (uint32_t)((key_CTRL << 16) | controller_state); Is_Lag = false; break;
 
@@ -4336,151 +4339,155 @@ namespace GBAHawk
 			return ret;
 		}
 
+		// Data regs 2 and 3 appear to never be writable
 		void ser_Write_Reg_8(uint32_t addr, uint8_t value)
 		{
-			bool writable = ser_Check_Write(addr);
-
-			if (writable)
+			switch (addr)
 			{
-				switch (addr)
-				{
-					case 0x120: ser_Data_0 = (uint16_t)((ser_Data_0 & 0xFF00) | value); break;
-					case 0x121: ser_Data_0 = (uint16_t)((ser_Data_0 & 0x00FF) | (value << 8)); break;
-					case 0x122: ser_Data_1 = (uint16_t)((ser_Data_1 & 0xFF00) | value); break;
-					case 0x123: ser_Data_1 = (uint16_t)((ser_Data_1 & 0x00FF) | (value << 8)); break;
-					case 0x124: ser_Data_2 = (uint16_t)((ser_Data_2 & 0xFF00) | value); break;
-					case 0x125: ser_Data_2 = (uint16_t)((ser_Data_2 & 0x00FF) | (value << 8)); break;
-					case 0x126: ser_Data_3 = (uint16_t)((ser_Data_3 & 0xFF00) | value); break;
-					case 0x127: ser_Data_3 = (uint16_t)((ser_Data_3 & 0x00FF) | (value << 8)); break;
-					case 0x128: ser_CTRL_Update((uint16_t)((ser_CTRL & 0xFF00) | value)); break;
-					case 0x129: ser_CTRL_Update((uint16_t)((ser_CTRL & 0x00FF) | (value << 8))); break;
-					case 0x12A: ser_Data_M = (uint16_t)((ser_Data_M & 0xFF00) | value); break;
-					case 0x12B: ser_Data_M = (uint16_t)((ser_Data_M & 0x00FF) | (value << 8)); break;
+				case 0x120: if ((ser_Ctrl_Mode_State < 2) && (ser_Bit_Total == 32)) { ser_Data_0 = (uint16_t)((ser_Data_0 & 0xFF00) | value); } break;
+				case 0x121: if ((ser_Ctrl_Mode_State < 2) && (ser_Bit_Total == 32)) { ser_Data_0 = (uint16_t)((ser_Data_0 & 0x00FF) | (value << 8)); } break;
+				case 0x122: if ((ser_Ctrl_Mode_State < 2) && (ser_Bit_Total == 32)) { ser_Data_1 = (uint16_t)((ser_Data_1 & 0xFF00) | value); } break;
+				case 0x123: if ((ser_Ctrl_Mode_State < 2) && (ser_Bit_Total == 32)) { ser_Data_1 = (uint16_t)((ser_Data_1 & 0x00FF) | (value << 8)); } break;
+				//case 0x124: ser_Data_2 = (uint16_t)((ser_Data_2 & 0xFF00) | value); break;
+				//case 0x125: ser_Data_2 = (uint16_t)((ser_Data_2 & 0x00FF) | (value << 8)); break;
+				//case 0x126: ser_Data_3 = (uint16_t)((ser_Data_3 & 0xFF00) | value); break;
+				//case 0x127: ser_Data_3 = (uint16_t)((ser_Data_3 & 0x00FF) | (value << 8)); break;
+				case 0x128: ser_CTRL_Update((uint16_t)((ser_CTRL & 0xFF00) | value)); break;
+				case 0x129: ser_CTRL_Update((uint16_t)((ser_CTRL & 0x00FF) | (value << 8))); break;
+				case 0x12A: ser_Data_M = (uint16_t)((ser_Data_M & 0xFF00) | value); break;
+				case 0x12B: ser_Data_M = (uint16_t)((ser_Data_M & 0x00FF) | (value << 8)); break;
 
-					case 0x130: // no effect
-					case 0x131: // no effect
-					case 0x132: key_CTRL = (uint16_t)((key_CTRL & 0xFF00) | value); do_controller_check(true); do_controller_check_glitch(); break;
-						// note no check here, does not seem to trigger onhardware, see joypad.gba
-					case 0x133: key_CTRL = (uint16_t)((key_CTRL & 0x00FF) | (value << 8)); /*do_controller_check(); do_controller_check_glitch(); */ break;
+				case 0x130: // no effect
+				case 0x131: // no effect
+				case 0x132: key_CTRL = (uint16_t)((key_CTRL & 0xFF00) | value); do_controller_check(true); do_controller_check_glitch(); break;
+					// note no check here, does not seem to trigger onhardware, see joypad.gba
+				case 0x133: key_CTRL = (uint16_t)((key_CTRL & 0x00FF) | (value << 8)); /*do_controller_check(); do_controller_check_glitch(); */ break;
 
-					case 0x134: ser_Mode_Update((uint16_t)((ser_Mode & 0xFF00) | value)); break;
-					case 0x135: ser_Mode_Update((uint16_t)((ser_Mode & 0x00FF) | (value << 8))); break;
+				case 0x134: ser_Mode_Update((uint16_t)((ser_Mode & 0xFF00) | value)); break;
+				case 0x135: ser_Mode_Update((uint16_t)((ser_Mode & 0x00FF) | (value << 8))); break;
 
-					case 0x140: ser_JoyCnt_Update((uint16_t)((ser_CTRL_J & 0xFF00) | value)); break;
-					case 0x141: ser_JoyCnt_Update((uint16_t)((ser_CTRL_J & 0x00FF) | (value << 8))); break;
+				case 0x140: ser_JoyCnt_Update((uint16_t)((ser_CTRL_J & 0xFF00) | value)); break;
+				case 0x141: ser_JoyCnt_Update((uint16_t)((ser_CTRL_J & 0x00FF) | (value << 8))); break;
 
-					case 0x150: ser_RECV_J = (uint32_t)((ser_RECV_J & 0xFFFFFF00) | value); break;
-					case 0x151: ser_RECV_J = (uint32_t)((ser_RECV_J & 0xFFFF00FF) | (value << 8)); break;
-					case 0x152: ser_RECV_J = (uint32_t)((ser_RECV_J & 0xFF00FFFF) | (value << 16)); break;
-					case 0x153: ser_RECV_J = (uint32_t)((ser_RECV_J & 0x00FFFFFF) | (value << 24)); break;
-					case 0x154: ser_TRANS_J = (uint32_t)((ser_TRANS_J & 0xFFFFFF00) | value); break;
-					case 0x155: ser_TRANS_J = (uint32_t)((ser_TRANS_J & 0xFFFF00FF) | (value << 8)); break;
-					case 0x156: ser_TRANS_J = (uint32_t)((ser_TRANS_J & 0xFF00FFFF) | (value << 16)); break;
-					case 0x157: ser_TRANS_J = (uint32_t)((ser_TRANS_J & 0x00FFFFFF) | (value << 24)); break;
-					case 0x158: ser_STAT_J = (uint16_t)((ser_STAT_J & 0xFF00) | value); break;
-					case 0x159: ser_STAT_J = (uint16_t)((ser_STAT_J & 0x00FF) | (value << 8)); break;
-				}
+				//case 0x150: ser_RECV_J = (uint32_t)((ser_RECV_J & 0xFFFFFF00) | value); break;
+				//case 0x151: ser_RECV_J = (uint32_t)((ser_RECV_J & 0xFFFF00FF) | (value << 8)); break;
+				//case 0x152: ser_RECV_J = (uint32_t)((ser_RECV_J & 0xFF00FFFF) | (value << 16)); break;
+				//case 0x153: ser_RECV_J = (uint32_t)((ser_RECV_J & 0x00FFFFFF) | (value << 24)); break;
+				//case 0x154: ser_TRANS_J = (uint32_t)((ser_TRANS_J & 0xFFFFFF00) | value); break;
+				//case 0x155: ser_TRANS_J = (uint32_t)((ser_TRANS_J & 0xFFFF00FF) | (value << 8)); break;
+				//case 0x156: ser_TRANS_J = (uint32_t)((ser_TRANS_J & 0xFF00FFFF) | (value << 16)); break;
+				//case 0x157: ser_TRANS_J = (uint32_t)((ser_TRANS_J & 0x00FFFFFF) | (value << 24)); break;
+				case 0x158: ser_STAT_J = (uint16_t)((ser_STAT_J & 0xFF00) | value); break;
+				case 0x159: ser_STAT_J = (uint16_t)((ser_STAT_J & 0x00FF) | (value << 8)); break;
 			}
 		}
 
 		void ser_Write_Reg_16(uint32_t addr, uint16_t value)
 		{
-			bool writable = ser_Check_Write(addr);
-
-			if (writable)
+			switch (addr)
 			{
-				switch (addr)
-				{
-					case 0x120: ser_Data_0 = value; break;
-					case 0x122: ser_Data_1 = value; break;
-					case 0x124: ser_Data_2 = value; break;
-					case 0x126: ser_Data_3 = value; break;
-					case 0x128: ser_CTRL_Update(value); break;
-					case 0x12A: ser_Data_M = value; break;
+				case 0x120: if ((ser_Ctrl_Mode_State < 2) && (ser_Bit_Total == 32)) { ser_Data_0 = value; } break;
+				case 0x122: if ((ser_Ctrl_Mode_State < 2) && (ser_Bit_Total == 32)) { ser_Data_1 = value; } break;
+				//case 0x124: ser_Data_2 = value; break;
+				//case 0x126: ser_Data_3 = value; break;
+				case 0x128: ser_CTRL_Update(value); break;
+				case 0x12A: ser_Data_M = value; break;
 
-					case 0x130: // no effect
-					case 0x132: key_CTRL = value; do_controller_check(true); do_controller_check_glitch(); break;
+				case 0x130: // no effect
+				case 0x132: key_CTRL = value; do_controller_check(true); do_controller_check_glitch(); break;
 
-					case 0x134: ser_Mode_Update(value); break;
+				case 0x134: ser_Mode_Update(value); break;
 
-					case 0x140: ser_JoyCnt_Update(value); break;
+				case 0x140: ser_JoyCnt_Update(value); break;
 
-					case 0x150: ser_RECV_J = (uint32_t)((ser_RECV_J & 0xFFFF0000) | value); break;
-					case 0x152: ser_RECV_J = (uint32_t)((ser_RECV_J & 0x0000FFFF) | (value << 16)); break;
-					case 0x154: ser_TRANS_J = (uint32_t)((ser_TRANS_J & 0xFFFF0000) | value); break;
-					case 0x156: ser_TRANS_J = (uint32_t)((ser_TRANS_J & 0x0000FFFF) | (value << 16)); break;
-					case 0x158: ser_STAT_J = value; break;
-				}
+				//case 0x150: ser_RECV_J = (uint32_t)((ser_RECV_J & 0xFFFF0000) | value); break;
+				//case 0x152: ser_RECV_J = (uint32_t)((ser_RECV_J & 0x0000FFFF) | (value << 16)); break;
+				//case 0x154: ser_TRANS_J = (uint32_t)((ser_TRANS_J & 0xFFFF0000) | value); break;
+				//case 0x156: ser_TRANS_J = (uint32_t)((ser_TRANS_J & 0x0000FFFF) | (value << 16)); break;
+				case 0x158: ser_STAT_J = value; break;
 			}
 		}
 
 		void ser_Write_Reg_32(uint32_t addr, uint32_t value)
 		{
-			bool writable = ser_Check_Write(addr);
-
-			if (writable)
+			switch (addr)
 			{
-				switch (addr)
-				{
-					case 0x120: ser_Data_0 = (uint16_t)(value & 0xFFFF);
-						ser_Data_1 = (uint16_t)((value >> 16) & 0xFFFF); break;
-					case 0x124: ser_Data_2 = (uint16_t)(value & 0xFFFF);
-						ser_Data_3 = (uint16_t)((value >> 16) & 0xFFFF); break;
-					case 0x128: ser_CTRL_Update((uint16_t)(value & 0xFFFF));
-						// need seperate case here
-						if (ser_Check_Write(0x12A)) { ser_Data_M = (uint16_t)((value >> 16) & 0xFFFF); }
-						break;
+				case 0x120:
+					if ((ser_Ctrl_Mode_State < 2) && (ser_Bit_Total == 32))
+					{
+						ser_Data_0 = (uint16_t)(value & 0xFFFF);
+						ser_Data_1 = (uint16_t)((value >> 16) & 0xFFFF);
+					}
+					break;
+				//case 0x124: ser_Data_2 = (uint16_t)(value & 0xFFFF);
+				//	ser_Data_3 = (uint16_t)((value >> 16) & 0xFFFF); break;
+				case 0x128: ser_CTRL_Update((uint16_t)(value & 0xFFFF));
+					ser_Data_M = (uint16_t)((value >> 16) & 0xFFFF);
+					break;
 
-					case 0x130: key_CTRL = (uint16_t)((value >> 16) & 0xFFFF); do_controller_check(true); do_controller_check_glitch(); break;
+				case 0x130: key_CTRL = (uint16_t)((value >> 16) & 0xFFFF); do_controller_check(true); do_controller_check_glitch(); break;
+				case 0x134: ser_Mode_Update((uint16_t)(value & 0xFFFF)); break;
+				case 0x140: ser_JoyCnt_Update((uint16_t)(value & 0xFFFF)); break;
 
-					case 0x134: ser_Mode_Update((uint16_t)(value & 0xFFFF)); break;
-
-					case 0x140: ser_JoyCnt_Update((uint16_t)(value & 0xFFFF)); break;
-
-					case 0x150: ser_RECV_J = value; break;
-					case 0x154: ser_TRANS_J = value; break;
-					case 0x158: ser_STAT_J = (uint16_t)(value & 0xFFFF); break;
-				}
+				//case 0x150: ser_RECV_J = value; break;
+				//case 0x154: ser_TRANS_J = value; break;
+				case 0x158: ser_STAT_J = (uint16_t)(value & 0xFFFF); break;
 			}
 		}
 
-		bool ser_Check_Write(uint16_t addr)
+		uint16_t ser_Low_Reg_Read(uint16_t addr)
 		{
-			addr &= 0xFFFE;
-
-			switch (addr)
+			if (ser_Mode_State >= 2)
 			{
-				case 0x120: 
-					if ((ser_Mode_State < 2) && (ser_Ctrl_Mode_State < 2) && (ser_Bit_Total == 32)) { return true; }
-					return false;
 
-				case 0x122:
-					if ((ser_Mode_State < 2) && (ser_Ctrl_Mode_State < 2) && (ser_Bit_Total == 32)) { return true; }
-					return false;
-
-				case 0x124: return false;
-
-				case 0x126: return false;
-
-				case 0x128: return true;
-
-				case 0x12A:
-					if ((ser_Mode_State < 2) && (ser_Ctrl_Mode_State == 3)) { return false; }
-
-					return true;
-
-				case 0x150: return false;
-
-				case 0x152: return false;
-
-				case 0x154: return false;
-
-				case 0x156: return false;
-
-				case 0x158: return false;
+				switch (addr)
+				{
+					case 0x120: return 0; break;
+					case 0x122: return 0; break;
+					case 0x12A: return 0xFFFF; break;
+				}
 			}
-					
-			return true;
+			else if (ser_Ctrl_Mode_State == 3)
+			{
+				switch (addr)
+				{
+					case 0x120: return 0; break;
+					case 0x122: return 0; break;
+					case 0x12A: return ser_Data_M_UART; break;
+				}
+			}
+			else
+			{
+				if ((ser_Ctrl_Mode_State < 2) && (ser_Bit_Total == 32))
+				{
+					switch (addr)
+					{
+						case 0x120: return ser_Data_0; break;
+						case 0x122: return ser_Data_1; break;
+						case 0x12A: return ser_Data_M; break;
+					}
+				}
+				else if (ser_Ctrl_Mode_State == 2)
+				{
+					switch (addr)
+					{
+						case 0x120: return ser_Data_0; break;
+						case 0x122: return ser_Data_1; break;
+						case 0x12A: return ser_Data_M; break;
+					}
+				}
+				else
+				{
+					switch (addr)
+					{
+						case 0x120: return 0; break;
+						case 0x122: return 0; break;
+						case 0x12A: return ser_Data_M; break;
+					}
+				}
+			}
+
+			return 0;
 		}
 
 		void ser_CTRL_Update(uint16_t value)
@@ -4557,7 +4564,7 @@ namespace GBAHawk
 							ser_div_cnt = ser_Reload = -1;
 						}
 					}
-					else
+					else if (ext_num > 1)
 					{
 						// wait for things to happen externally
 						ser_CTRL = value & 0x7F0F;
@@ -4579,6 +4586,15 @@ namespace GBAHawk
 						//Message_String = to_string(ext_num) + " multi receive " + to_string(ser_Bit_Total_Send) + " " + to_string(ser_Data_M) + " " + to_string(ser_Bit_Count);
 
 						//MessageCallback(Message_String.length());
+					}
+					else
+					{
+						// if cable not connected, transfer never completes, stuck in busy mode, bit 7 held high?
+						ser_CTRL = value & 0x7F8F;
+						ser_CTRL |= 0x80;
+						ser_Start = false;
+						ser_Internal_Clock = false;
+						ser_div_cnt = ser_Reload = -1;
 					}
 				}
 				else
@@ -4610,10 +4626,6 @@ namespace GBAHawk
 						}
 
 						ser_Start = true;
-
-						//Message_String = to_string(ext_num) + " normal start " + to_string(ser_Bit_Total) + " " + to_string(ser_Internal_Clock) + " " + to_string(ser_Data_1) + " " + to_string(ser_Data_0);
-
-						//MessageCallback(Message_String.length());
 					}
 
 					if ((value & 0x80) != 0x80) { ser_Start = false; }
@@ -4698,7 +4710,7 @@ namespace GBAHawk
 				else if (ser_Ctrl_Mode_State == 2)
 				{
 					// multiplayer
-					if (ext_num == 1)
+					if (ext_num <= 1)
 					{
 						ser_SO = (value & 8) >> 3;
 					}
@@ -4707,7 +4719,7 @@ namespace GBAHawk
 						ser_SO = 1;
 					}
 
-					// SI = 0 for master
+					// SI = 0 for master, 1 for slave or disconnected
 					if (ext_num == 1)
 					{
 						ser_SI = 0;
@@ -4721,7 +4733,7 @@ namespace GBAHawk
 					ser_SD = 1;
 
 					// player 1 controls the SC bit
-					if (ser_Start && (ext_num == 1) && (ser_Reload != -1))
+					if (ser_Start && (ext_num == 1))
 					{
 						ser_SC = 0;
 					}
@@ -4765,7 +4777,6 @@ namespace GBAHawk
 			{
 				// general purpose
 				return ser_Mode | (ser_SO << 3) | (ser_SI << 2) | (ser_SD << 1) | ser_SC;
-
 			}
 			else
 			{
@@ -4781,7 +4792,7 @@ namespace GBAHawk
 					// in this mode, the state of the SD pin is AND with all other consoles
 					// thus multiplayer mode is only recognized if all consoles are in that mode
 					// also, SI is externally controlled
-					if (ext_num == 1)
+					if (ext_num <= 1)
 					{
 						return ser_Mode | (ser_SO << 3) | (ser_SI << 2) | (ser_Pin_SD_AND_All() << 1) | ser_SC;
 					}
@@ -4828,7 +4839,7 @@ namespace GBAHawk
 				else if (ser_Ctrl_Mode_State == 2)
 				{
 					// multiplayer
-					if (ext_num  == 1)
+					if (ext_num  <= 1)
 					{
 						return (ser_CTRL & 0xFF83) | (ser_Multi_ID << 4) | (ser_Pin_SD_AND_All() << 3) | (ser_SI << 2);
 					}
@@ -4863,12 +4874,13 @@ namespace GBAHawk
 			ser_CTRL_J = value & 0x40;
 		}
 
-
 		void ser_Reset()
 		{
 			ser_RECV_J = ser_TRANS_J = 0;
 
 			ser_Data_0 = ser_Data_1 = ser_Data_2 = ser_Data_3 = ser_Data_M = ser_Data_M_Latch = 0;
+
+			ser_Data_M_UART = ser_Data_M_Latch_UART = 0;
 
 			ser_CTRL = 0;
 
@@ -4932,6 +4944,8 @@ namespace GBAHawk
 			saver = short_saver(ser_Data_3, saver);
 			saver = short_saver(ser_Data_M, saver);
 			saver = short_saver(ser_Data_M_Latch, saver);
+			saver = short_saver(ser_Data_M_UART, saver);
+			saver = short_saver(ser_Data_M_Latch_UART, saver);
 			saver = short_saver(ser_CTRL, saver);
 			saver = short_saver(ser_CTRL_J, saver);
 			saver = short_saver(ser_STAT_J, saver);
@@ -4978,6 +4992,8 @@ namespace GBAHawk
 			loader = short_loader(&ser_Data_3, loader);
 			loader = short_loader(&ser_Data_M, loader);
 			loader = short_loader(&ser_Data_M_Latch, loader);
+			loader = short_loader(&ser_Data_M_UART, loader);
+			loader = short_loader(&ser_Data_M_Latch_UART, loader);
 			loader = short_loader(&ser_CTRL, loader);
 			loader = short_loader(&ser_CTRL_J, loader);
 			loader = short_loader(&ser_STAT_J, loader);
